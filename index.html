@@ -82,7 +82,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <label><input type="radio" name="tp" value="cic"><span>Gestão de ciclos</span></label>
     </div>
     <input id="nName" placeholder="Nome da estratégia, ex: Over 1,5 HT" aria-label="Nome da nova estratégia" maxlength="60"><button class="pri" type="submit">+ Criar estratégia</button></form>
-  <div class="tot" id="tot" hidden></div>
   <div class="cards" id="cards"></div>
 </section>
 
@@ -710,8 +709,6 @@ function renderHome(){
       '<dl><dt>Banca atual</dt><dd>'+fm(c.bal)+'</dd><dt>ROI</dt><dd>'+pc(c.inv?c.acc/c.inv:NaN)+'</dd><dt>Apostas</dt><dd>'+(c.g+c.r+c.v)+(c.pend?' · '+c.pend+' abertas':'')+'</dd><dt>Winrate</dt><dd>'+pc(set?c.g/set:NaN)+'</dd><dt>A recuperar</dt><dd class="'+(c.R>0?'neg':'')+'">'+fm(c.R)+'</dd><dt>Stake inicial</dt><dd>'+fm(C.stake)+'</dd></dl>'+
       cardAct(st)+'</article>';
   }).join(''):'<div class="none">Nenhuma estratégia ainda. Dê um nome acima e toque em <b>+ Criar estratégia</b>.</div>';
-  const t=$('tot');t.hidden=L.length<2;
-  if(L.length>1)t.innerHTML='Resultado somado<b class="'+(tRes>0?'pos':tRes<0?'neg':'')+'">'+(tRes>0?'+':'')+fm(tRes)+'</b>'+(tBal?' Bancas Martingale somadas<b>'+fm(tBal)+'</b>':'')+' Apostas<b>'+tN+'</b>';
   const ri=document.querySelector('[data-ren]');if(ri){ri.focus();ri.select()}
 }
 function route(){
