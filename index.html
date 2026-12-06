@@ -141,7 +141,7 @@ td input::placeholder{color:var(--co);font-weight:700;opacity:1}
   </div>
   <div class="scroll">
     <table>
-      <thead><tr><th>Data</th><th>País</th><th>Campeonato</th><th>Jogo</th><th>Mercado</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead>
+      <thead><tr><th>Data</th><th>Jogo</th><th>Mercado</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -274,13 +274,13 @@ function drawCurve(){
 const curveRO=new ResizeObserver(drawCurve);curveRO.observe(svg);
 
 /* ---------- planilha ---------- */
-const TXT=[['date','Data'],['pais','País'],['camp','Campeonato'],['jogo','Jogo'],['merc','Mercado']];
+const TXT=[['date','Data'],['jogo','Jogo'],['merc','Mercado']];
 function rowHtml(x,c){
   const b=x.d,id=esc(b.id),edAfter=editing&&!x.isEd&&x.b.ord>editing.ord;
   const resTxt=x.res==null?'—':(x.res>0?'+':'')+fm(x.res), rc=x.res>0?'pos':x.res<0?'neg':'';
   if(!x.isEd){
     const acts=(b.st==='P'?'<button class="qg" data-a="G" data-id="'+id+'">Green</button><button class="qr" data-a="R" data-id="'+id+'">Red</button>':'')+'<button data-a="edit" data-id="'+id+'">Editar</button>';
-    return '<tr'+(x.over?' class="over"':'')+'><td data-l="Data">'+esc(brDate(b.date))+'</td><td data-l="País">'+esc(b.pais)+'</td><td data-l="Campeonato">'+esc(b.camp)+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td>'+
+    return '<tr'+(x.over?' class="over"':'')+'><td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td>'+
       '<td class="n" data-l="Odd">'+esc(nf(x.odd))+'</td><td class="n" data-l="Stake">'+fm(x.stake)+(x.over?'<span class="tag neg">maior que a banca</span>':'')+'</td>'+
       '<td data-l="Green/Red"><span class="st '+esc(b.st||'P')+'">'+ST[b.st||'P']+'</span></td>'+
       '<td class="n '+rc+'" data-l="Resultado" data-k="res-'+id+'">'+resTxt+'</td><td class="n'+(edAfter?' dep':'')+'" data-l="Acumulado" data-k="acc-'+id+'">'+(x.acc==null?'—':fm(x.acc))+'</td>'+
@@ -299,7 +299,7 @@ function rowHtml(x,c){
 }
 function render(){
   const c=compute();renderDash(c);
-  $('rows').innerHTML=c.rows.length?c.rows.map(x=>rowHtml(x,c)).join(''):'<tr><td colspan="11" class="empty w">Nenhuma aposta ainda. Confira as configurações acima e toque em <b>+ Nova aposta</b>.</td></tr>';
+  $('rows').innerHTML=c.rows.length?c.rows.map(x=>rowHtml(x,c)).join(''):'<tr><td colspan="9" class="empty w">Nenhuma aposta ainda. Confira as configurações acima e toque em <b>+ Nova aposta</b>.</td></tr>';
   $('bNew').disabled=!!editing;
 }
 // atualização em tempo real sem redesenhar os campos (mantém o foco)
@@ -322,7 +322,7 @@ function live(){
 function newBet(){
   if(editing)return;
   const last=list().slice(-1)[0]||{};
-  editing={id:'b_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ord:Date.now(),date:today(),pais:last.pais||'',camp:last.camp||'',jogo:'',merc:last.merc||'',odd:'',stake:'',stakeManual:false,st:'P',res:'',resManual:false};
+  editing={id:'b_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ord:Date.now(),date:today(),jogo:'',merc:last.merc||'',odd:'',stake:'',stakeManual:false,st:'P',res:'',resManual:false};
   render();const j=document.querySelector('tr.ed input[data-f="jogo"]');if(j){j.focus();j.scrollIntoView({block:'center'})}
 }
 function saveEdit(){
@@ -369,7 +369,7 @@ async function give(name,data,mime){
 }
 $('bCsv').addEventListener('click',()=>{
   const c=compute(),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',d=v=>isNaN(v)||v==null?'':String(Math.round(v*100)/100).replace('.',',');
-  const lines=['Data;País;Campeonato;Jogo;Mercado;Odd;Stake;Green/Red;Resultado;Acumulado'].concat(c.rows.filter(x=>!x.isEd||bets[x.d.id]).map(x=>[q(brDate(x.d.date)),q(x.d.pais),q(x.d.camp),q(x.d.jogo),q(x.d.merc),d(x.odd),d(x.stake),q(ST[x.d.st||'P']),d(x.res),d(x.acc)].join(';')));
+  const lines=['Data;Jogo;Mercado;Odd;Stake;Green/Red;Resultado;Acumulado'].concat(c.rows.filter(x=>!x.isEd||bets[x.d.id]).map(x=>[q(brDate(x.d.date)),q(x.d.jogo),q(x.d.merc),d(x.odd),d(x.stake),q(ST[x.d.st||'P']),d(x.res),d(x.acc)].join(';')));
   give('apostas-'+today()+'.csv','﻿'+lines.join('\n'),'text/csv');
 });
 $('bJson').addEventListener('click',()=>give('backup-banca-'+today()+'.json',JSON.stringify({cfg,bets:Object.values(bets)},null,1),'application/json'));
