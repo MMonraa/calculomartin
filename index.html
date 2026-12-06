@@ -33,13 +33,47 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .strip .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding-block:14px}
 .strip h1{margin:0;font-size:26px;line-height:1.05;font-weight:700}
 .strip .sub{opacity:.85;font-size:14px}
+.back{color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.16);white-space:nowrap}
+.back:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .sync{margin-left:auto;font-size:13px;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:99px;white-space:nowrap}
 </style>
 <header class="strip"><div class="wrap">
-  <h1>Gestão de Banca</h1><span class="sub">Martingale com recuperação parcial · um mercado</span>
+  <a class="back" id="back" href="#inicio" hidden>← Estratégias</a>
+  <h1 id="hTitle">Gestão de Banca</h1><span class="sub" id="hSub">Suas estratégias de Martingale</span>
   <span class="sync" id="sync">Carregando…</span>
 </div></header>
 
+<style>
+.home{padding-block:24px 48px}
+.home h2{font-size:24px;margin:0 0 6px;line-height:1.1}
+.home .lead{color:var(--mute);margin:0 0 16px;font-size:15px}
+.newf{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.newf input{flex:1 1 240px;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
+.tot{display:flex;flex-wrap:wrap;gap:8px 28px;padding:12px 16px;border-radius:12px;background:var(--pale);margin-bottom:14px;font-size:14px;color:var(--mute)}
+.tot b{font-family:"Space Grotesk",sans-serif;font-size:18px;color:var(--ink);margin-left:6px}
+.tot b.pos{color:var(--g)}.tot b.neg{color:var(--r)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.sc{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px;display:flex;flex-direction:column;gap:10px}
+.sc .nm{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:600;line-height:1.15;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.sc .rs{font-family:"Space Grotesk",sans-serif;font-size:30px;font-weight:700;line-height:1;white-space:nowrap}
+.sc dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;margin:0;font-size:14px}
+.sc dt{color:var(--mute)}.sc dd{margin:0;text-align:right;font-weight:600;white-space:nowrap}
+.sc .ac{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.sc .ac a{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--co);color:#fff;font-weight:600;text-decoration:none}
+.sc .ac a:focus-visible{outline:3px solid var(--co);outline-offset:2px}
+.sc .ac button{font-size:14px}
+.sc input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);width:100%}
+.none{padding:36px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px}
+</style>
+<section class="home wrap" id="vHome" aria-label="Estratégias">
+  <h2>Estratégias</h2>
+  <p class="lead">Cada estratégia tem banca, configuração e planilha próprias. Crie uma e toque em Abrir.</p>
+  <form class="newf" id="fNew"><input id="nName" placeholder="Nome da estratégia, ex: Over 1,5 HT" aria-label="Nome da nova estratégia" maxlength="60"><button class="pri" type="submit">+ Criar estratégia</button></form>
+  <div class="tot" id="tot" hidden></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<div id="vStrat" hidden>
 <style>
 .dash{padding-block:20px 8px}
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr);gap:14px;margin-bottom:14px}
@@ -153,11 +187,13 @@ td input::placeholder{color:var(--co);font-weight:700;opacity:1}
     <span class="msg" id="ioMsg"></span>
   </div>
 </section>
+</div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const LS='banca_martingale_v1';
+const LS='banca_martingale_v2', LS1='banca_martingale_v1';
+const DEF={stake:10,banca:1000,pct:100,mult:100};
 const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const fm=v=>v==null||isNaN(v)?'—':brl.format(v);
 const pc=v=>isNaN(v)||!isFinite(v)?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
@@ -168,31 +204,41 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const brDate=s=>{if(!s)return '';const p=s.split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0].slice(2):s};
 const ST={P:'Pendente',G:'Green',R:'Red',V:'Devolvida'};
 
-let cfg={stake:10,banca:1000,pct:100,mult:100,oddRef:2};
-let bets={};          // id -> aposta salva
+let strategies=[];    // [{id,name,ord}]
+let cfgs={}, betsBy={};   // por estratégia
+let curSid=null, cfg={...DEF}, bets={};   // estratégia aberta
+const getCfg=sid=>cfgs[sid]||(cfgs[sid]={...DEF});
+const getBets=sid=>betsBy[sid]||(betsBy[sid]={});
 let editing=null;     // rascunho da linha em edição
+Object.defineProperty(window,'__ed',{get:()=>editing,configurable:true});
 let col=null, cloud=false, deferRender=false, delArm=null;
 
 /* ---------- persistência ---------- */
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){cfg={...cfg,...j.cfg};bets=j.bets||{}}}catch(e){}}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({cfg,bets}))}catch(e){}}
+function loadLocal(){try{
+  const j=JSON.parse(localStorage.getItem(LS)||'null');
+  if(j){strategies=j.strategies||[];cfgs=j.cfgs||{};betsBy=j.betsBy||{};return}
+  const o=JSON.parse(localStorage.getItem(LS1)||'null'); // versão de uma estratégia só
+  if(o&&(o.cfg||o.bets)){strategies=[{id:'principal',name:'Estratégia 1',ord:0}];cfgs.principal={...DEF,...o.cfg};betsBy.principal=o.bets||{}}
+}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({strategies,cfgs,betsBy}))}catch(e){}}
+const saveList=()=>write('strategies',{list:strategies});
 const queues={};
 function write(id,data){ // uma escrita por vez por documento
-  saveLocal(); if(!col)return Promise.resolve();
+  saveLocal();if(data&&id.startsWith('b_')&&!data.sid&&curSid)data={...data,sid:curSid}; if(!col)return Promise.resolve();
   const run=()=>(data?col.doc(id).set(data):col.doc(id).delete()).catch(e=>{setSync(e.code==='quota_exceeded'?'Limite de armazenamento atingido':'Erro ao salvar na nuvem — salvo neste navegador',true)});
   queues[id]=(queues[id]||Promise.resolve()).then(run); return queues[id];
 }
 let cfgT=null;
-function saveCfg(){saveLocal();clearTimeout(cfgT);cfgT=setTimeout(()=>write('config',{...cfg}),700)}
+function saveCfg(){saveLocal();clearTimeout(cfgT);const sid=curSid,c=cfg;cfgT=setTimeout(()=>write('cfg_'+sid,{...c}),700)}
 function setSync(t,bad){const s=$('sync');s.textContent=t;s.style.background=bad?'rgba(255,80,80,.35)':''}
 
 /* ---------- motor de cálculo ---------- */
-function list(){const a=Object.values(bets);if(editing&&!bets[editing.id])a.push(editing);return a.sort((x,y)=>x.ord-y.ord)}
-function compute(){
-  const S=cfg.stake||0,p=(isNaN(cfg.pct)?100:cfg.pct)/100*(isNaN(cfg.mult)?100:cfg.mult)/100,B0=cfg.banca||0;
+function list(B=bets,ed=editing){const a=Object.values(B);if(ed&&!B[ed.id])a.push(ed);return a.sort((x,y)=>x.ord-y.ord)}
+function compute(C=cfg,B=bets,editing=window.__ed){
+  const S=C.stake||0,p=(isNaN(C.pct)?100:C.pct)/100*(isNaN(C.mult)?100:C.mult)/100,B0=C.banca||0;
   let overN=0,R=0,acc=0,peak=B0,maxDD=0,maxDDp=0,inv=0,luc=0,pre=0,g=0,r=0,v=0,pend=0,stk=0,maxStk=0,lastOdd=NaN,open=null;
   const curve=[B0];
-  const rows=list().map(b=>{
+  const rows=list(B,editing).map(b=>{
     const isEd=editing&&editing.id===b.id, d=isEd?editing:b, odd=num(d.odd), Rb=R, balB=B0+acc;
     const sugg=odd>1?S+Rb*p/(odd-1):NaN;
     const stake=d.stakeManual?num(d.stake):(isEd?sugg:num(b.stake));
@@ -208,7 +254,7 @@ function compute(){
       R=Math.max(0,R-res);
       const bal=B0+acc;curve.push(bal);peak=Math.max(peak,bal);
       if(peak-bal>maxDD){maxDD=peak-bal;maxDDp=peak?(peak-bal)/peak:0}
-    }else{if(!(isEd&&!bets[b.id]))pend++;if(!isNaN(stake))open={stake,odd,Rb}}
+    }else{if(!(isEd&&!B[b.id]))pend++;if(!isNaN(stake))open={stake,odd,Rb}}
     if(odd>1)lastOdd=odd;
     const over=!isNaN(stake)&&stake>balB;if(over)overN++;
     return {b,d,isEd,odd,Rb,sugg,stake,res,acc:res!=null?acc:null,over,balB};
@@ -322,7 +368,7 @@ function live(){
 function newBet(){
   if(editing)return;
   const last=list().slice(-1)[0]||{};
-  editing={id:'b_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ord:Date.now(),date:today(),jogo:'',merc:last.merc||'',odd:'',stake:'',stakeManual:false,st:'P',res:'',resManual:false};
+  editing={id:'b_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sid:curSid,ord:Date.now(),date:today(),jogo:'',merc:last.merc||'',odd:'',stake:'',stakeManual:false,st:'P',res:'',resManual:false};
   render();const j=document.querySelector('tr.ed input[data-f="jogo"]');if(j){j.focus();j.scrollIntoView({block:'center'})}
 }
 function saveEdit(){
@@ -370,23 +416,98 @@ async function give(name,data,mime){
 $('bCsv').addEventListener('click',()=>{
   const c=compute(),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',d=v=>isNaN(v)||v==null?'':String(Math.round(v*100)/100).replace('.',',');
   const lines=['Data;Jogo;Mercado;Odd;Stake;Green/Red;Resultado;Acumulado'].concat(c.rows.filter(x=>!x.isEd||bets[x.d.id]).map(x=>[q(brDate(x.d.date)),q(x.d.jogo),q(x.d.merc),d(x.odd),d(x.stake),q(ST[x.d.st||'P']),d(x.res),d(x.acc)].join(';')));
-  give('apostas-'+today()+'.csv','﻿'+lines.join('\n'),'text/csv');
+  give('apostas-'+slug(curName())+'-'+today()+'.csv','﻿'+lines.join('\n'),'text/csv');
 });
-$('bJson').addEventListener('click',()=>give('backup-banca-'+today()+'.json',JSON.stringify({cfg,bets:Object.values(bets)},null,1),'application/json'));
+$('bJson').addEventListener('click',()=>give('backup-'+slug(curName())+'-'+today()+'.json',JSON.stringify({cfg,bets:Object.values(bets)},null,1),'application/json'));
 $('bImp').addEventListener('click',()=>$('fImp').click());
 let impArm=null;
 $('fImp').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const j=JSON.parse(await f.text());if(!j||!Array.isArray(j.bets))throw 0;
-    impArm=j;$('ioMsg').innerHTML='';const m=$('ioMsg');m.append('Substituir tudo por '+j.bets.length+' apostas do arquivo? ');
+    impArm=j;$('ioMsg').innerHTML='';const m=$('ioMsg');m.append('Substituir as apostas desta estratégia por '+j.bets.length+' apostas do arquivo? ');
     const ok=document.createElement('button');ok.textContent='Sim, substituir';ok.className='del';m.append(ok);
-    ok.onclick=async()=>{const old=Object.keys(bets);bets={};impArm.bets.forEach(b=>{if(b&&b.id)bets[b.id]={...b,id:String(b.id)}});cfg={...cfg,...(impArm.cfg||{})};
-      for(const id of old)if(!bets[id])write(id,null);for(const b of Object.values(bets))write(b.id,b);write('config',{...cfg});fillCfg();editing=null;render();m.textContent='Backup importado.'};
+    ok.onclick=async()=>{const old=Object.keys(bets);for(const k of old)delete bets[k];
+      impArm.bets.forEach(b=>{if(b&&b.id){const id=String(b.id).startsWith('b_')?String(b.id):'b_'+String(b.id);bets[id]={...b,id,sid:curSid}}});Object.assign(cfg,impArm.cfg||{});
+      for(const id of old)if(!bets[id])write(id,null);for(const b of Object.values(bets))write(b.id,b);write('cfg_'+curSid,{...cfg});fillCfg();editing=null;render();m.textContent='Backup importado.'};
   }catch(_){flashMsg('Arquivo inválido.')}
 });
 
+/* ---------- estratégias e navegação ---------- */
+const curName=()=>(strategies.find(x=>x.id===curSid)||{}).name||'estrategia';
+const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'estrategia';
+let renaming=null, delSArm=null;
+function renderHome(){
+  const L=[...strategies].sort((a,b)=>a.ord-b.ord);
+  let tRes=0,tBal=0,tN=0;
+  $('cards').innerHTML=L.length?L.map(st=>{
+    const C=getCfg(st.id),c=compute(C,getBets(st.id),null);tRes+=c.acc;tBal+=c.bal;tN+=c.g+c.r+c.v;
+    const set=c.g+c.r,id=esc(st.id),cls=c.acc>0?'pos':c.acc<0?'neg':'';
+    const head=renaming===st.id?'<input data-ren="'+id+'" value="'+esc(st.name)+'" maxlength="60" aria-label="Novo nome">':'<a class="nm" href="#s-'+id+'">'+esc(st.name)+'</a>';
+    return '<article class="sc">'+head+'<div class="rs '+cls+'">'+(c.acc>0?'+':'')+fm(c.acc)+'</div>'+
+      '<dl><dt>Banca atual</dt><dd>'+fm(c.bal)+'</dd><dt>ROI</dt><dd>'+pc(c.inv?c.acc/c.inv:NaN)+'</dd><dt>Apostas</dt><dd>'+(c.g+c.r+c.v)+(c.pend?' · '+c.pend+' abertas':'')+'</dd><dt>Winrate</dt><dd>'+pc(set?c.g/set:NaN)+'</dd><dt>A recuperar</dt><dd class="'+(c.R>0?'neg':'')+'">'+fm(c.R)+'</dd><dt>Stake inicial</dt><dd>'+fm(C.stake)+'</dd></dl>'+
+      '<div class="ac">'+(renaming===st.id?'<button class="pri" data-s="okren" data-id="'+id+'">Salvar nome</button><button data-s="noren">Cancelar</button>':
+      '<a href="#s-'+id+'">Abrir</a><button data-s="ren" data-id="'+id+'">Renomear</button><button class="del" data-s="del" data-id="'+id+'">'+(delSArm===st.id?'Confirmar exclusão':'Excluir')+'</button>')+'</div></article>';
+  }).join(''):'<div class="none">Nenhuma estratégia ainda. Dê um nome acima e toque em <b>+ Criar estratégia</b>.</div>';
+  const t=$('tot');t.hidden=L.length<2;
+  if(L.length>1)t.innerHTML='Resultado somado<b class="'+(tRes>0?'pos':tRes<0?'neg':'')+'">'+(tRes>0?'+':'')+fm(tRes)+'</b> Bancas somadas<b>'+fm(tBal)+'</b> Apostas<b>'+tN+'</b>';
+  const ri=document.querySelector('[data-ren]');if(ri){ri.focus();ri.select()}
+}
+function route(){
+  const h=location.hash.replace('#','');const sid=h.startsWith('s-')?h.slice(2):null;
+  const st=sid&&strategies.find(x=>x.id===sid);
+  if(st){
+    if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;delArm=null}
+    $('vHome').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Martingale com recuperação parcial';
+    document.title=st.name+' · Gestão de Banca';fillCfg();render();
+  }else{
+    if(editing&&curSid){editing=null}
+    curSid=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='Suas estratégias de Martingale';
+    document.title='Gestão de Banca';renderHome();
+  }
+}
+window.addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
+$('fNew').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('nName').value.trim()||('Estratégia '+(strategies.length+1));
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  strategies.push({id,name,ord:Date.now()});cfgs[id]={...DEF};betsBy[id]={};
+  saveList();write('cfg_'+id,{...DEF});$('nName').value='';location.hash='s-'+id;
+});
+$('cards').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const a=b.dataset.s,id=b.dataset.id;
+  if(a==='ren'){renaming=id;delSArm=null;renderHome()}
+  else if(a==='noren'){renaming=null;renderHome()}
+  else if(a==='okren'){const v=document.querySelector('[data-ren]')?.value.trim();const st=strategies.find(x=>x.id===id);if(st&&v){st.name=v;saveList()}renaming=null;renderHome()}
+  else if(a==='del'){
+    if(delSArm!==id){delSArm=id;renaming=null;renderHome();return}
+    const B=getBets(id);for(const k of Object.keys(B))write(k,null);
+    strategies=strategies.filter(x=>x.id!==id);delete cfgs[id];delete betsBy[id];write('cfg_'+id,null);if(id==='principal')write('config',null);saveList();delSArm=null;renderHome();
+  }
+});
+$('cards').addEventListener('keydown',e=>{const i=e.target.closest('[data-ren]');if(!i)return;
+  if(e.key==='Enter'){e.preventDefault();document.querySelector('[data-s="okren"]').click()}if(e.key==='Escape'){renaming=null;renderHome()}});
+
 /* ---------- início ---------- */
-loadLocal();fillCfg();render();setSync('Salvo neste navegador');
+loadLocal();route();setSync('Salvo neste navegador');
+function ingest(docs){
+  const nb={},nc={};let list=null,legacy=null,legacyBets=false;
+  docs.forEach(d=>{const v=d.data();if(!v)return;
+    if(d.id==='strategies')list=Array.isArray(v.list)?v.list:[];
+    else if(d.id==='config')legacy=v;
+    else if(d.id.startsWith('cfg_'))nc[d.id.slice(4)]=v;
+    else if(d.id.startsWith('b_')){const sid=v.sid||'principal';if(!v.sid)legacyBets=true;(nb[sid]||(nb[sid]={}))[d.id]=v}});
+  if(legacy&&!nc.principal)nc.principal=legacy;
+  let migrated=false;
+  if(!list){list=[];if(legacy||legacyBets){list=[{id:'principal',name:'Estratégia 1',ord:0}];migrated=true}}
+  strategies=list;
+  // mantém os mesmos objetos da estratégia aberta (a tela usa cfg/bets por referência)
+  for(const k of Object.keys(cfgs))if(!nc[k]&&!list.find(x=>x.id===k))delete cfgs[k];
+  for(const [k,v] of Object.entries(nc))cfgs[k]=Object.assign(cfgs[k]||{},{...DEF},v);
+  for(const k of Object.keys(betsBy))if(!nb[k])betsBy[k]={};
+  for(const [k,v] of Object.entries(nb)){const o=getBets(k);for(const x of Object.keys(o))if(!v[x])delete o[x];Object.assign(o,v)}
+  for(const k of Object.keys(betsBy))if(!nb[k]){const o=getBets(k);for(const x of Object.keys(o))delete o[x]}
+  if(curSid){cfg=getCfg(curSid);bets=getBets(curSid)}
+  if(migrated)saveList();
+}
 (async()=>{
   try{
     if(!window.claude?.use)return;
@@ -397,14 +518,13 @@ loadLocal();fillCfg();render();setSync('Salvo neste navegador');
     col.onSnapshot(snap=>{
       if(snap.metadata.fromCache&&first)return;
       clearTimeout(timer);
-      const nb={};let nc=null;
-      snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==='config')nc=v;else if(d.id.startsWith('b_'))nb[d.id]=v});
       if(first){first=false;cloud=true;
-        if(!snap.size&&Object.keys(bets).length){Object.values(bets).forEach(b=>write(b.id,b));write('config',{...cfg})} // migra dados locais
-        else{bets=nb;if(nc)cfg={...cfg,...nc}}
-      }else{bets=nb;if(nc)cfg={...cfg,...nc}}
-      saveLocal();setSync('Sincronizado na nuvem');fillCfg();
-      if(editing)live();else render();
+        if(!snap.size&&strategies.length){ // migra dados locais para a nuvem
+          saveList();for(const st of strategies){write('cfg_'+st.id,{...getCfg(st.id)});for(const b of Object.values(getBets(st.id)))write(b.id,{...b,sid:st.id})}
+        }else ingest(snap.docs);
+      }else ingest(snap.docs);
+      saveLocal();setSync('Sincronizado na nuvem');
+      if(editing&&curSid){fillCfg();live()}else route();
     },err=>{clearTimeout(timer);setSync('Nuvem indisponível — salvo neste navegador',true)});
   }catch(e){}
 })();
