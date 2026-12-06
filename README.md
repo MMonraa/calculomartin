@@ -7,11 +7,5 @@ Gestão de banca para várias estratégias, cada uma com configuração e planil
 
 Acesse: https://mmonraa.github.io/calculomartin
 
-## Abrir em qualquer computador
-
-Na tela inicial, em **Abrir em outros computadores**:
-
-1. Crie um token clássico em https://github.com/settings/tokens/new?scopes=gist marcando só a permissão **gist**.
-2. Cole o token no app e toque em **Conectar**.
-
-O app guarda os dados num Gist privado da sua conta (`gestao-banca-dados.json`) e sincroniza sozinho. Repita o passo 2 em cada computador. O token fica salvo apenas no navegador.
+- Os dados ficam salvos no navegador (localStorage) do aparelho que você usar.
+- Use **Exportar backup (JSON)** / **Importar backup** dentro de cada estratégia para levar os dados de um aparelho a outro.
