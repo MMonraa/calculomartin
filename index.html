@@ -48,6 +48,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .home h2{font-size:24px;margin:0 0 6px;line-height:1.1}
 .home .lead{color:var(--mute);margin:0 0 16px;font-size:15px}
 .newf{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:0 0 auto}
+.seg label{display:flex}.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;min-height:46px;padding:0 16px;font-weight:600;cursor:pointer;white-space:nowrap;background:var(--card)}
+.seg input:checked+span{background:var(--co);color:#fff}.seg input:focus-visible+span{outline:3px solid var(--co);outline-offset:-3px}
+.badge{align-self:flex-start;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--pale);color:var(--co);white-space:nowrap}
+.badge.cic{background:light-dark(#e9f7ef,#0f2a1c);color:var(--g)}
+@media(max-width:600px){.seg{flex:1 1 100%}.seg label{flex:1}.seg span{flex:1;justify-content:center;padding:0 8px}}
 .newf input{flex:1 1 240px;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
 .tot{display:flex;flex-wrap:wrap;gap:8px 28px;padding:12px 16px;border-radius:12px;background:var(--pale);margin-bottom:14px;font-size:14px;color:var(--mute)}
 .tot b{font-family:"Space Grotesk",sans-serif;font-size:18px;color:var(--ink);margin-left:6px}
@@ -68,7 +75,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <section class="home wrap" id="vHome" aria-label="Estratégias">
   <h2>Estratégias</h2>
   <p class="lead">Cada estratégia tem banca, configuração e planilha próprias. Crie uma e toque em Abrir.</p>
-  <form class="newf" id="fNew"><input id="nName" placeholder="Nome da estratégia, ex: Over 1,5 HT" aria-label="Nome da nova estratégia" maxlength="60"><button class="pri" type="submit">+ Criar estratégia</button></form>
+  <form class="newf" id="fNew">
+    <div class="seg" role="radiogroup" aria-label="Tipo de estratégia">
+      <label><input type="radio" name="tp" value="mart" checked><span>Martingale</span></label>
+      <label><input type="radio" name="tp" value="cic"><span>Gestão de ciclos</span></label>
+    </div>
+    <input id="nName" placeholder="Nome da estratégia, ex: Over 1,5 HT" aria-label="Nome da nova estratégia" maxlength="60"><button class="pri" type="submit">+ Criar estratégia</button></form>
   <div class="tot" id="tot" hidden></div>
   <div class="cards" id="cards"></div>
 </section>
@@ -189,11 +201,75 @@ td input::placeholder{color:var(--co);font-weight:700;opacity:1}
 </section>
 </div>
 
+<div id="vCic" hidden>
+<style>
+.cbars{display:flex;flex-direction:column;gap:7px;margin-top:6px}
+.cbar{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.cbar .tr{height:12px;border-radius:99px;background:var(--pale);overflow:hidden}
+.cbar .fl{height:100%;border-radius:99px;background:var(--co)}
+.cbar.done .fl{background:var(--g)}.cbar.broken .fl{background:var(--r)}.cbar.locked{opacity:.5}
+.cbar .vv{text-align:right;white-space:nowrap;color:var(--mute)}
+.cstk{display:flex;flex-wrap:wrap;gap:6px}.cstk span{background:var(--pale);border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap}
+.cyc{border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+.cyc.active{border-color:var(--co);box-shadow:0 0 0 1px var(--co)}
+.chd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:12px 14px;background:var(--pale)}
+.chd h3{margin:0;font:600 18px/1.1 "Space Grotesk",sans-serif}
+.chd .m{font-size:13px;color:var(--mute);white-space:nowrap}.chd .m b{color:var(--ink);font-size:15px}
+.chd .sp{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.pill.done{background:light-dark(#dff5e8,#0f3321);color:var(--g)}.pill.active{background:var(--co);color:#fff}
+.pill.broken{background:light-dark(#fde4e4,#3a1414);color:var(--r)}.pill.locked{background:var(--card);color:var(--mute);border:1px solid var(--line)}
+.cyc .scroll{border:0;border-radius:0}
+.cfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.cmsg{padding:10px 14px;font-size:14px;border-top:1px solid var(--line)}
+.cmsg.ok{background:light-dark(#effaf3,#0c2418);color:var(--g)}.cmsg.bad{background:light-dark(#fdeeee,#2a1010);color:var(--r)}
+.tgl{min-height:36px;font-size:13px;padding:0 12px}
+td.c{text-align:center;color:var(--mute)}
+@media(max-width:760px){.cyc{border:0;box-shadow:none!important;overflow:visible}.cyc.active .chd{outline:2px solid var(--co)}.chd{border-radius:14px;margin-bottom:8px}.cfoot,.cmsg{border:0;border-radius:12px}}
+</style>
+<section class="dash wrap" aria-label="Painel dos ciclos">
+  <div class="hero">
+    <div class="box"><div class="l">Lucro dos ciclos (rodada atual)</div><div class="big num" id="kLuc">R$ 0,00</div><div class="l" id="kLucS"></div></div>
+    <div class="box stakebox"><div class="l">Entrar com</div><div class="big num" id="kEnt">—</div><small id="kEntS"></small></div>
+    <div class="box chart"><div class="l">Progresso dos 5 ciclos</div><div class="cbars" id="kBars"></div></div>
+  </div>
+  <div class="tiles" id="kTiles"></div>
+  <div class="warn" id="kWarn"></div>
+</section>
+<section class="cfg wrap" aria-label="Configurações dos ciclos">
+  <h2>Configurações da gestão de ciclos</h2>
+  <div class="fields">
+    <div class="f"><label for="kStake">Stake inicial (R$)</label><input id="kStake" inputmode="decimal"></div>
+    <div class="f"><label for="kObj">Objetivo por jogo (%)</label><input id="kObj" inputmode="decimal"></div>
+    <div class="f"><label for="kStop">Parar com lucro de (%)</label><input id="kStop" inputmode="decimal"></div>
+    <div class="f"><label>Lucro final previsto (5 ciclos)</label><div class="ro hl num" id="kPrev">—</div></div>
+  </div>
+  <div class="f" style="margin-top:10px"><label>Stake e objetivo de cada ciclo</label><div class="cstk" id="kStk"></div></div>
+  <p class="hint">Em cada jogo você entra com o saldo inteiro do ciclo. O ciclo fecha sozinho quando o saldo chega ao objetivo (stake + % de parada) e o próximo abre. As stakes dos ciclos são 1×, 1×, 1,5×, 2× e 3× a stake inicial, como na planilha. Ao fechar, saque o saldo menos a stake do próximo ciclo. Banca teórica = stake × (1 + objetivo)<sup>jogos</sup>; resíduo = lucro − objetivo sobre a banca teórica.</p>
+</section>
+<section class="sheet wrap" aria-label="Tabelas dos ciclos">
+  <div class="bar">
+    <h2 id="kRound">Ciclos</h2>
+    <button id="kReset" class="del">Resetar ciclos</button>
+  </div>
+  <div id="kCycles"></div>
+  <div class="io">
+    <span>Backup:</span>
+    <button id="kCsv">Exportar CSV</button>
+    <button id="kJson">Exportar backup (JSON)</button>
+    <label><button id="kImp" type="button">Importar backup</button><input type="file" id="kfImp" accept=".json,application/json" hidden></label>
+    <span class="msg" id="kMsg"></span>
+  </div>
+</section>
+</div>
+
 <script>
 {
 const $=id=>document.getElementById(id);
 const LS='banca_martingale_v2', LS1='banca_martingale_v1';
 const DEF={stake:10,banca:1000,pct:100,mult:100};
+const DEF2={stake:100,obj:5,stop:100,round:1};   // gestão de ciclos
+const MULT=[1,1,1.5,2,3];
 const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const fm=v=>v==null||isNaN(v)?'—':brl.format(v);
 const pc=v=>isNaN(v)||!isFinite(v)?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
@@ -432,36 +508,225 @@ $('fImp').addEventListener('change',async e=>{
   }catch(_){flashMsg('Arquivo inválido.')}
 });
 
+/* ---------- gestão de ciclos ---------- */
+let cEd=null, cDel=null, resetArm=false, cOpen={}, flashUntil=0;
+function cicCompute(C,B,ed){
+  const base=C.stake||0,o=(isNaN(C.obj)?5:C.obj)/100,stop=(isNaN(C.stop)?100:C.stop)/100,round=C.round||1,att=C.att||{};
+  const all=list(B,ed);
+  let g=0,r=0,v=0,n=0,allLuc=0,roundLuc=0,resTot=0,histLuc=0,broken=0;
+  all.forEach(b=>{const d=ed&&ed.id===b.id?ed:b;if(!B[b.id])return;const l=num(d.lucro);if(d.st&&d.st!=='P'&&!isNaN(l)){n++;allLuc+=l;if(l>0)g++;else if(l<0)r++;else v++;if((b.round||1)!==round)histLuc+=l}});
+  const cycles=[];let found=false;
+  for(let k=1;k<=5;k++){
+    const stake=base*MULT[k-1],target=stake*(1+stop),a=att[k]||1;
+    const rows=all.filter(b=>(b.round||1)===round&&b.cyc===k&&(b.att||1)===a);
+    // tentativas anteriores deste ciclo nesta rodada
+    all.filter(b=>(b.round||1)===round&&b.cyc===k&&(b.att||1)<a).forEach(b=>{const l=num(b.lucro);if(!isNaN(l)&&b.st!=='P'){roundLuc+=l}});
+    let bal=stake,sbal=stake;
+    const out=rows.map((b,i)=>{
+      const isEd=ed&&ed.id===b.id,d=isEd?ed:b,odd=num(d.odd),saved=!!B[b.id];
+      const autoE=bal;const entry=d.entryManual?num(d.entry):(isEd?autoE:num(b.entry));
+      const bt=stake*Math.pow(1+o,i),obj=entry*o,objt=bt*o;
+      let lucro=null;
+      if(d.st&&d.st!=='P'&&!isNaN(entry)){
+        if(d.resManual&&!isNaN(num(d.res)))lucro=num(d.res);
+        else lucro=d.st==='G'?entry*(odd-1):d.st==='R'?-entry:0;
+        if(isNaN(lucro))lucro=null;
+      }
+      if(lucro!=null){bal+=lucro;if(saved)sbal+=lucro;roundLuc+=lucro;resTot+=lucro-objt}
+      return {b,d,i,isEd,saved,odd,autoE,entry,bt,obj,objt,lucro,roi:lucro!=null&&entry?lucro/entry:null,resid:lucro!=null?lucro-objt:null,bal:lucro!=null?bal:null};
+    });
+    const done=sbal>=target-1e-9, brk=!done&&rows.some(x=>x.saved)&&sbal<=0.005;
+    let state;
+    if(!found){if(done)state='done';else{found=true;state=brk?'broken':'active'}}else state='locked';
+    if(brk&&state==='broken')broken++;
+    const next=k<5?base*MULT[k]:0;
+    cycles.push({k,stake,target,a,rows:out,bal,sbal,state,next,sacar:done?sbal-next:null});
+  }
+  const act=cycles.find(c=>c.state==='active'||c.state==='broken')||null;
+  const allDone=!act;
+  const prev=cycles.reduce((s,c)=>s+c.target-c.next,0)-0;
+  const sacado=cycles.filter(c=>c.state==='done').reduce((s,c)=>s+c.sacar,0);
+  const curLabel=allDone?'Rodada concluída':(act.k+' de 5'+(act.state==='broken'?' (quebrado)':''));
+  return {base,o,stop,round,cycles,act,allDone,prev,sacado,g,r,v,n,allLuc,roundLuc,resTot,histLuc,curLabel,broken};
+}
+function kTile(l,v,s,cls){return tile(l,v,s,cls)}
+function cDash(k){
+  const sg=v=>v>0?'pos':v<0?'neg':'';
+  $('kLuc').textContent=(k.roundLuc>0?'+':'')+fm(k.roundLuc);$('kLuc').className='big num '+sg(k.roundLuc);
+  $('kLucS').textContent='Rodada '+k.round+' · já sacável '+fm(k.sacado)+(k.histLuc?' · rodadas anteriores '+(k.histLuc>0?'+':'')+fm(k.histLuc):'');
+  const a=k.act;let ent=NaN,note='';
+  if(a&&a.state==='active'){const er=a.rows.find(x=>x.isEd&&(!x.d.st||x.d.st==='P'));ent=er&&!isNaN(er.entry)?er.entry:a.bal;note='Ciclo '+a.k+' · faltam '+fm(Math.max(0,a.target-a.bal))+' para o objetivo de '+fm(a.target)}
+  else if(a)note='Ciclo '+a.k+' quebrado: recomece o ciclo ou resete';else note='Os 5 ciclos foram concluídos. Resete para começar outra rodada.';
+  $('kEnt').textContent=fm(ent);$('kEntS').textContent=note;
+  $('kBars').innerHTML=k.cycles.map(c=>{const p=c.state==='locked'?0:Math.max(0,Math.min(1,(c.bal-c.stake)/(c.target-c.stake||1)));
+    return '<div class="cbar '+c.state+'"><span>Ciclo '+c.k+'</span><div class="tr"><div class="fl" style="width:'+(p*100).toFixed(1)+'%"></div></div><span class="vv">'+(c.state==='locked'?fm(c.target):fm(c.bal)+' / '+fm(c.target).replace('R$','').trim())+'</span></div>'}).join('');
+  const set=k.g+k.r, done=k.cycles.filter(c=>c.state==='done').length;
+  $('kTiles').innerHTML=[
+    tile('Ciclo atual',a?a.k+' de 5':'5 de 5',(a&&a.state==='broken'?'quebrado · ':'')+done+' concluído(s)',a&&a.state==='broken'?'neg':''),
+    tile('Saldo do ciclo',fm(a?a.bal:NaN),a?'stake '+fm(a.stake):''),
+    tile('Objetivo do ciclo',fm(a?a.target:NaN),a?'faltam '+fm(Math.max(0,a.target-a.bal)):''),
+    tile('Sacável até agora',fm(k.sacado),'dos ciclos concluídos','pos'),
+    tile('Lucro previsto',fm(k.prev),'se fechar os 5 ciclos'),
+    tile('Lucro total',fm(k.allLuc),'todas as rodadas',sg(k.allLuc)),
+    tile('Retorno s/ stake',pc(k.base?k.allLuc/k.base:NaN),'lucro total ÷ stake inicial',sg(k.allLuc)),
+    tile('Winrate',pc(set?k.g/set:NaN),k.g+' greens · '+k.r+' reds'),
+    tile('Apostas',String(k.n),k.v?k.v+' devolvidas':'todas as rodadas'),
+    tile('Resíduo total',fm(k.resTot),'lucro − objetivo teórico (rodada)',sg(k.resTot))
+  ].join('');
+  const w=$('kWarn');
+  if(Date.now()<flashUntil){}
+  else if(a&&a.state==='active'&&a.bal>0){w.style.display='block';w.textContent='Lembre: cada entrada é o saldo inteiro do ciclo ('+fm(a.bal)+'). Um red zera o ciclo '+a.k+'.'}else w.style.display='none';
+  $('kPrev').textContent=fm(k.prev);
+  $('kStk').innerHTML=k.cycles.map(c=>'<span>C'+c.k+': '+fm(c.stake)+' → '+fm(c.target)+'</span>').join('');
+  $('kRound').textContent='Ciclos · rodada '+k.round;
+  $('kReset').textContent=resetArm?'Confirmar reset dos ciclos':'Resetar ciclos';
+}
+const CH=['Nº','Data','Jogo','Mercado','Odd','Entrar com','Green/Red','Lucro','ROI','Banca teórica','Objetivo','Obj. s/ b. teórica','Resíduo',''];
+function cRow(x,c){
+  const b=x.d,id=esc(b.id),L=CH,sg=v=>v>0?'pos':v<0?'neg':'';
+  const comp=(k,v,f,cls)=>'<td class="n '+(cls||'')+'" data-l="'+L[k]+'" data-k="'+f+'-'+id+'">'+v+'</td>';
+  const tail=comp(8,x.roi==null?'—':pc(x.roi),'roi',sg(x.roi))+comp(9,fm(x.bt),'bt')+comp(10,fm(x.obj),'obj')+comp(11,fm(x.objt),'objt')+comp(12,x.resid==null?'—':fm(x.resid),'rsd',sg(x.resid));
+  if(!x.isEd){
+    const can=c.state==='active'||c.state==='broken'||cOpen[c.k];
+    const acts=can?((b.st==='P'?'<button class="qg" data-c="G" data-id="'+id+'">Green</button><button class="qr" data-c="R" data-id="'+id+'">Red</button>':'')+'<button data-c="edit" data-id="'+id+'">Editar</button>'):'';
+    return '<tr><td class="c" data-l="Nº">'+(x.i+1)+'</td><td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td><td class="n" data-l="Odd">'+esc(nf(x.odd))+'</td>'+
+      '<td class="n" data-l="Entrar com">'+fm(x.entry)+'</td><td data-l="Green/Red"><span class="st '+esc(b.st||'P')+'">'+ST[b.st||'P']+'</span></td>'+comp(7,x.lucro==null?'—':(x.lucro>0?'+':'')+fm(x.lucro),'luc',sg(x.lucro))+tail+'<td class="act">'+acts+'</td></tr>';
+  }
+  const v=k=>{const t=b[k];return esc(typeof t==='number'?nf(t):t??'')};
+  const opts=Object.keys(ST).map(k=>'<option value="'+k+'"'+((b.st||'P')===k?' selected':'')+'>'+ST[k]+'</option>').join('');
+  const del=bets[b.id]?'<button class="del" data-c="del">'+(cDel===b.id?'Confirmar exclusão':'Excluir')+'</button>':'';
+  return '<tr class="ed"><td class="c" data-l="Nº">'+(x.i+1)+'</td><td data-l="Data"><input data-g="date" type="date" value="'+v('date')+'" aria-label="Data"></td><td class="w" data-l="Jogo"><input data-g="jogo" value="'+v('jogo')+'" aria-label="Jogo"></td><td data-l="Mercado"><input data-g="merc" value="'+v('merc')+'" aria-label="Mercado"></td>'+
+    '<td class="n" data-l="Odd"><input class="nn" data-g="odd" inputmode="decimal" value="'+v('odd')+'" placeholder="ex: 1,30" aria-label="Odd"></td>'+
+    '<td class="n" data-l="Entrar com"><input class="nn" data-g="entry" inputmode="decimal" value="'+(b.entryManual?v('entry'):'')+'" placeholder="'+esc(nf(x.autoE))+'" data-k="ent-'+id+'" aria-label="Entrar com"><span class="tag">'+(b.entryManual?'manual · saldo '+fm(x.autoE):'automático · saldo do ciclo')+'</span></td>'+
+    '<td data-l="Green/Red"><select data-g="st" aria-label="Green/Red">'+opts+'</select></td>'+
+    '<td class="n" data-l="Lucro"><input class="nn" data-g="res" inputmode="decimal" value="'+(b.resManual?v('res'):'')+'" placeholder="'+esc(x.lucro==null?'—':nf(x.lucro))+'" data-k="luci-'+id+'" aria-label="Lucro"><span class="tag">'+(b.resManual?'manual':'automático')+'</span></td>'+
+    tail.replace(/class="n /g,'class="n dep ')+'<td class="act">'+del+'<button data-c="cancel">Cancelar</button><button class="pri" data-c="save">Salvar</button></td></tr>';
+}
+function cRender(){
+  const k=cicCompute(cfg,bets,cEd);cDash(k);
+  const SN={done:'Concluído',active:'Em andamento',broken:'Quebrado',locked:'Aguardando'};
+  $('kCycles').innerHTML=k.cycles.map(c=>{
+    const open=c.state==='active'||c.state==='broken'||cOpen[c.k];
+    const hd='<div class="chd"><h3>Ciclo '+c.k+'</h3><span class="m">Stake <b>'+fm(c.stake)+'</b></span><span class="m">Objetivo <b>'+fm(c.target)+'</b></span><span class="m">Saldo <b data-k="cbal-'+c.k+'">'+(c.state==='locked'?'—':fm(c.bal))+'</b></span>'+(c.a>1?'<span class="m">tentativa '+c.a+'</span>':'')+
+      '<span class="sp"><span class="pill '+c.state+'">'+SN[c.state]+'</span>'+(c.state==='done'?'<button class="tgl" data-c="tgl" data-k="'+c.k+'">'+(cOpen[c.k]?'Fechar tabela':'Ver tabela')+'</button>':'')+'</span></div>';
+    if(c.state==='locked')return '<div class="cyc">'+hd+'</div>';
+    let body='';
+    if(open){
+      body='<div class="scroll"><table><thead><tr>'+CH.map((h,i)=>'<th'+(i>=4&&i<=12&&i!==6?' class="n"':'')+'>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+        (c.rows.length?c.rows.map(x=>cRow(x,c)).join(''):'<tr><td colspan="14" class="empty w">Nenhuma entrada neste ciclo. Toque em <b>+ Adicionar linha</b>.</td></tr>')+'</tbody></table></div>';
+      if(c.state==='active')body+='<div class="cfoot"><button class="pri" data-c="add" data-k="'+c.k+'"'+(cEd?' disabled':'')+'>+ Adicionar linha</button><span>Próxima entrada: <b>'+fm(c.bal)+'</b> · faltam '+fm(Math.max(0,c.target-c.bal))+'</span></div>';
+    }
+    if(c.state==='done')body+='<div class="cmsg ok">Ciclo concluído com saldo '+fm(c.sbal)+'. '+(c.k<5?'Sacar <b>'+fm(c.sacar)+'</b>; '+fm(c.next)+' viram a stake do ciclo '+(c.k+1)+'.':'Sacar <b>'+fm(c.sacar)+'</b>.')+'</div>';
+    if(c.state==='broken')body+='<div class="cmsg bad">O saldo do ciclo zerou. <button class="del" data-c="retry" data-k="'+c.k+'">Recomeçar ciclo '+c.k+'</button> (nova tentativa com '+fm(c.stake)+'; o histórico fica guardado)</div>';
+    return '<div class="cyc '+c.state+'">'+hd+body+'</div>';
+  }).join('')+(k.allDone?'<div class="cmsg ok" style="border:1px solid var(--line);border-radius:14px">Rodada concluída: os 5 ciclos bateram o objetivo. Use <b>Resetar ciclos</b> para começar a rodada '+(k.round+1)+'.</div>':'');
+}
+function cLive(){
+  const k=cicCompute(cfg,bets,cEd);cDash(k);
+  const put=(key,t,cls)=>{const el=document.querySelector('[data-k="'+key+'"]');if(!el)return;
+    if(el.tagName==='INPUT'){if(el.placeholder!==t){el.placeholder=t;el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}return}
+    if(cls!=null)el.className=cls;
+    if(el.textContent!==t){el.textContent=t;el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}};
+  const sg=v=>v>0?'pos':v<0?'neg':'';
+  k.cycles.forEach(c=>{put('cbal-'+c.k,c.state==='locked'?'—':fm(c.bal));c.rows.forEach(x=>{const id=x.d.id,dp=x.isEd?'dep ':'';
+    if(x.isEd){put('ent-'+id,nf(x.autoE));put('luci-'+id,x.lucro==null?'—':nf(x.lucro))}else put('luc-'+id,x.lucro==null?'—':(x.lucro>0?'+':'')+fm(x.lucro),'n '+sg(x.lucro));
+    put('roi-'+id,x.roi==null?'—':pc(x.roi),'n '+dp+sg(x.roi));put('bt-'+id,fm(x.bt),'n '+dp);put('obj-'+id,fm(x.obj),'n '+dp);put('objt-'+id,fm(x.objt),'n '+dp);put('rsd-'+id,x.resid==null?'—':fm(x.resid),'n '+dp+sg(x.resid))})});
+}
+function cSave(){
+  const k=cicCompute(cfg,bets,cEd);let x=null,cy=null;k.cycles.forEach(c=>c.rows.forEach(r=>{if(r.isEd){x=r;cy=c}}));if(!x)return;
+  if(!(x.odd>1)&&!x.d.resManual){cFlash('Informe uma odd maior que 1.');document.querySelector('#vCic tr.ed [data-g="odd"]')?.focus();return}
+  if(isNaN(x.entry)||x.entry<=0){cFlash('Valor de entrada inválido.');return}
+  const b={...cEd,entry:Math.round(x.entry*100)/100,odd:isNaN(x.odd)?'':x.odd,lucro:x.lucro==null?'':Math.round(x.lucro*100)/100,saved:true};
+  if(!b.resManual)b.res='';
+  const wasOpen=cy.state;bets[b.id]=b;cEd=null;cDel=null;write(b.id,b);
+  const after=cicCompute(cfg,bets,null).cycles[cy.k-1];
+  if(after.state==='done'&&wasOpen!=='done'){cOpen[cy.k]=false;cFlash('Ciclo '+cy.k+' concluído! '+(cy.k<5?'Ciclo '+(cy.k+1)+' aberto.':'Rodada completa.'))}
+  cRender();
+}
+function cSettle(id,st){const b=bets[id];if(!b)return;cEd={...b,st,resManual:false,res:''};cSave()}
+function cFlash(t){const m=$('kMsg');m.textContent=t;clearTimeout(cFlash.t);cFlash.t=setTimeout(()=>m.textContent='',5000);
+  const w=$('kWarn');if(/concluído|Rodada|resetados/.test(t)){flashUntil=Date.now()+5000;w.style.display='block';w.style.background='light-dark(#e9f7ef,#0f2a1c)';w.style.color='var(--g)';w.textContent=t;setTimeout(()=>{w.style.background='';w.style.color='';cDash(cicCompute(cfg,bets,cEd))},5100)}}
+$('kCycles').addEventListener('click',e=>{
+  const bt=e.target.closest('button');if(!bt)return;const a=bt.dataset.c,id=bt.dataset.id,kk=+bt.dataset.k;
+  if(a==='add'){if(cEd)return;const k=cicCompute(cfg,bets,null),c=k.cycles[kk-1],last=c.rows.slice(-1)[0];
+    cEd={id:'b_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),sid:curSid,ord:Date.now(),round:cfg.round||1,cyc:kk,att:c.a,date:today(),jogo:'',merc:last?last.d.merc||'':'',odd:'',entry:'',entryManual:false,st:'P',res:'',resManual:false};
+    cRender();const j=document.querySelector('#vCic tr.ed [data-g="jogo"]');if(j){j.focus();j.scrollIntoView({block:'center'})}}
+  else if(a==='G'||a==='R')cSettle(id,a);
+  else if(a==='edit'){if(cEd)cSave();if(cEd)return;cEd={...bets[id]};cRender()}
+  else if(a==='save')cSave();
+  else if(a==='cancel'){cEd=null;cDel=null;cRender()}
+  else if(a==='del'){if(cDel!==cEd.id){cDel=cEd.id;bt.textContent='Confirmar exclusão';return}const i2=cEd.id;delete bets[i2];cEd=null;cDel=null;write(i2,null);cRender()}
+  else if(a==='tgl'){cOpen[kk]=!cOpen[kk];cRender()}
+  else if(a==='retry'){cfg.att={...(cfg.att||{})};cfg.att[kk]=(cfg.att[kk]||1)+1;saveCfg();cEd=null;cRender()}
+});
+$('kCycles').addEventListener('input',e=>{const f=e.target.dataset.g;if(!f||!cEd)return;const v=e.target.value;cEd[f]=v;
+  if(f==='entry')cEd.entryManual=v.trim()!=='';if(f==='res')cEd.resManual=v.trim()!=='';if(f==='st'){cRender();return}cLive()});
+$('kCycles').addEventListener('keydown',e=>{if(!cEd)return;if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();cSave()}if(e.key==='Escape'){cEd=null;cRender()}});
+$('kReset').addEventListener('click',()=>{
+  if(!resetArm){resetArm=true;$('kReset').textContent='Confirmar reset dos ciclos';setTimeout(()=>{if(resetArm){resetArm=false;$('kReset').textContent='Resetar ciclos'}},6000);return}
+  resetArm=false;cfg.round=(cfg.round||1)+1;cfg.att={};cOpen={};cEd=null;saveCfg();cRender();cFlash('Ciclos resetados. Rodada '+cfg.round+' começou no ciclo 1 (o histórico continua guardado).');
+});
+const KF=[['kStake','stake'],['kObj','obj'],['kStop','stop']];
+function fillK(){KF.forEach(([i,k])=>{if(document.activeElement!==$(i))$(i).value=nf(cfg[k])})}
+KF.forEach(([i,k])=>$(i).addEventListener('input',()=>{const v=num($(i).value);if(!isNaN(v)&&v>=0){cfg[k]=v;saveCfg();if(cEd)cLive();else cRender()}}));
+$('kCsv').addEventListener('click',()=>{
+  const k=cicCompute(cfg,bets,null),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',d=v=>v==null||isNaN(v)?'':String(Math.round(v*100)/100).replace('.',',');
+  const lines=['Rodada;Ciclo;Tentativa;Nº;Data;Jogo;Mercado;Odd;Entrar com;Green/Red;Lucro;ROI;Banca teórica;Objetivo;Obj. s/ b. teórica;Resíduo'];
+  k.cycles.forEach(c=>c.rows.forEach(x=>lines.push([k.round,c.k,c.a,x.i+1,q(brDate(x.d.date)),q(x.d.jogo),q(x.d.merc),d(x.odd),d(x.entry),q(ST[x.d.st||'P']),d(x.lucro),d(x.roi==null?NaN:x.roi*100),d(x.bt),d(x.obj),d(x.objt),d(x.resid)].join(';'))));
+  give('ciclos-'+slug(curName())+'-'+today()+'.csv','﻿'+lines.join('\n'),'text/csv');
+});
+$('kJson').addEventListener('click',()=>give('backup-'+slug(curName())+'-'+today()+'.json',JSON.stringify({type:'cic',cfg,bets:Object.values(bets)},null,1),'application/json'));
+$('kImp').addEventListener('click',()=>$('kfImp').click());
+$('kfImp').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!j||!Array.isArray(j.bets)||j.type!=='cic')throw 0;
+    const m=$('kMsg');m.textContent='Substituir os ciclos desta estratégia por '+j.bets.length+' entradas do arquivo? ';
+    const ok=document.createElement('button');ok.textContent='Sim, substituir';ok.className='del';m.append(ok);
+    ok.onclick=()=>{const old=Object.keys(bets);for(const x of old)delete bets[x];j.bets.forEach(b=>{if(b&&b.id){const id=String(b.id).startsWith('b_')?String(b.id):'b_'+b.id;bets[id]={...b,id,sid:curSid}}});Object.assign(cfg,j.cfg||{});
+      for(const x of old)if(!bets[x])write(x,null);for(const b of Object.values(bets))write(b.id,b);write('cfg_'+curSid,{...cfg});fillK();cEd=null;cRender();m.textContent='Backup importado.'};
+  }catch(_){cFlash('Arquivo inválido (precisa ser um backup de gestão de ciclos).')}
+});
+
 /* ---------- estratégias e navegação ---------- */
 const curName=()=>(strategies.find(x=>x.id===curSid)||{}).name||'estrategia';
 const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'estrategia';
 let renaming=null, delSArm=null;
+function cardAct(st){const id=esc(st.id);return '<div class="ac">'+(renaming===st.id?'<button class="pri" data-s="okren" data-id="'+id+'">Salvar nome</button><button data-s="noren">Cancelar</button>':
+  '<a href="#s-'+id+'">Abrir</a><button data-s="ren" data-id="'+id+'">Renomear</button><button class="del" data-s="del" data-id="'+id+'">'+(delSArm===st.id?'Confirmar exclusão':'Excluir')+'</button>')+'</div>'}
 function renderHome(){
   const L=[...strategies].sort((a,b)=>a.ord-b.ord);
   let tRes=0,tBal=0,tN=0;
   $('cards').innerHTML=L.length?L.map(st=>{
-    const C=getCfg(st.id),c=compute(C,getBets(st.id),null);tRes+=c.acc;tBal+=c.bal;tN+=c.g+c.r+c.v;
+    const C=getCfg(st.id);
+    if(st.type==='cic'){const k=cicCompute(C,getBets(st.id),null),id=esc(st.id),cls=k.allLuc>0?'pos':k.allLuc<0?'neg':'';tRes+=k.allLuc;tN+=k.n;const set=k.g+k.r;
+      const head=renaming===st.id?'<input data-ren="'+id+'" value="'+esc(st.name)+'" maxlength="60" aria-label="Novo nome">':'<a class="nm" href="#s-'+id+'">'+esc(st.name)+'</a>';
+      return '<article class="sc"><span class="badge cic">Gestão de ciclos</span>'+head+'<div class="rs '+cls+'">'+(k.allLuc>0?'+':'')+fm(k.allLuc)+'</div>'+
+      '<dl><dt>Ciclo atual</dt><dd>'+esc(k.curLabel)+'</dd><dt>Saldo do ciclo</dt><dd>'+fm(k.act?k.act.bal:NaN)+'</dd><dt>Objetivo do ciclo</dt><dd>'+fm(k.act?k.act.target:NaN)+'</dd><dt>Apostas</dt><dd>'+k.n+'</dd><dt>Winrate</dt><dd>'+pc(set?k.g/set:NaN)+'</dd><dt>Stake inicial</dt><dd>'+fm(C.stake)+'</dd></dl>'+cardAct(st)+'</article>'}
+    const c=compute(C,getBets(st.id),null);tRes+=c.acc;tBal+=c.bal;tN+=c.g+c.r+c.v;
     const set=c.g+c.r,id=esc(st.id),cls=c.acc>0?'pos':c.acc<0?'neg':'';
     const head=renaming===st.id?'<input data-ren="'+id+'" value="'+esc(st.name)+'" maxlength="60" aria-label="Novo nome">':'<a class="nm" href="#s-'+id+'">'+esc(st.name)+'</a>';
-    return '<article class="sc">'+head+'<div class="rs '+cls+'">'+(c.acc>0?'+':'')+fm(c.acc)+'</div>'+
+    return '<article class="sc"><span class="badge">Martingale</span>'+head+'<div class="rs '+cls+'">'+(c.acc>0?'+':'')+fm(c.acc)+'</div>'+
       '<dl><dt>Banca atual</dt><dd>'+fm(c.bal)+'</dd><dt>ROI</dt><dd>'+pc(c.inv?c.acc/c.inv:NaN)+'</dd><dt>Apostas</dt><dd>'+(c.g+c.r+c.v)+(c.pend?' · '+c.pend+' abertas':'')+'</dd><dt>Winrate</dt><dd>'+pc(set?c.g/set:NaN)+'</dd><dt>A recuperar</dt><dd class="'+(c.R>0?'neg':'')+'">'+fm(c.R)+'</dd><dt>Stake inicial</dt><dd>'+fm(C.stake)+'</dd></dl>'+
-      '<div class="ac">'+(renaming===st.id?'<button class="pri" data-s="okren" data-id="'+id+'">Salvar nome</button><button data-s="noren">Cancelar</button>':
-      '<a href="#s-'+id+'">Abrir</a><button data-s="ren" data-id="'+id+'">Renomear</button><button class="del" data-s="del" data-id="'+id+'">'+(delSArm===st.id?'Confirmar exclusão':'Excluir')+'</button>')+'</div></article>';
+      cardAct(st)+'</article>';
   }).join(''):'<div class="none">Nenhuma estratégia ainda. Dê um nome acima e toque em <b>+ Criar estratégia</b>.</div>';
   const t=$('tot');t.hidden=L.length<2;
-  if(L.length>1)t.innerHTML='Resultado somado<b class="'+(tRes>0?'pos':tRes<0?'neg':'')+'">'+(tRes>0?'+':'')+fm(tRes)+'</b> Bancas somadas<b>'+fm(tBal)+'</b> Apostas<b>'+tN+'</b>';
+  if(L.length>1)t.innerHTML='Resultado somado<b class="'+(tRes>0?'pos':tRes<0?'neg':'')+'">'+(tRes>0?'+':'')+fm(tRes)+'</b>'+(tBal?' Bancas Martingale somadas<b>'+fm(tBal)+'</b>':'')+' Apostas<b>'+tN+'</b>';
   const ri=document.querySelector('[data-ren]');if(ri){ri.focus();ri.select()}
 }
 function route(){
   const h=location.hash.replace('#','');const sid=h.startsWith('s-')?h.slice(2):null;
   const st=sid&&strategies.find(x=>x.id===sid);
-  if(st){
+  if(st&&st.type==='cic'){
+    if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;cEd=null;cDel=null;resetArm=false}
+    $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Gestão de 5 ciclos';
+    document.title=st.name+' · Gestão de Banca';fillK();cRender();
+  }else if(st){
     if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;delArm=null}
-    $('vHome').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Martingale com recuperação parcial';
+    $('vHome').hidden=true;$('vCic').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Martingale com recuperação parcial';
     document.title=st.name+' · Gestão de Banca';fillCfg();render();
   }else{
     if(editing&&curSid){editing=null}
-    curSid=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='Suas estratégias de Martingale';
+    curSid=null;cEd=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('vCic').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='Suas estratégias de Martingale';
     document.title='Gestão de Banca';renderHome();
   }
 }
@@ -469,8 +734,9 @@ window.addEventListener('hashchange',()=>{window.scrollTo(0,0);route()});
 $('fNew').addEventListener('submit',e=>{
   e.preventDefault();const name=$('nName').value.trim()||('Estratégia '+(strategies.length+1));
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-  strategies.push({id,name,ord:Date.now()});cfgs[id]={...DEF};betsBy[id]={};
-  saveList();write('cfg_'+id,{...DEF});$('nName').value='';location.hash='s-'+id;
+  const type=document.querySelector('input[name=tp]:checked').value, d=type==='cic'?{...DEF2,att:{}}:{...DEF};
+  strategies.push({id,name,ord:Date.now(),type});cfgs[id]=d;betsBy[id]={};
+  saveList();write('cfg_'+id,{...d});$('nName').value='';location.hash='s-'+id;
 });
 $('cards').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const a=b.dataset.s,id=b.dataset.id;
@@ -501,7 +767,7 @@ function ingest(docs){
   strategies=list;
   // mantém os mesmos objetos da estratégia aberta (a tela usa cfg/bets por referência)
   for(const k of Object.keys(cfgs))if(!nc[k]&&!list.find(x=>x.id===k))delete cfgs[k];
-  for(const [k,v] of Object.entries(nc))cfgs[k]=Object.assign(cfgs[k]||{},{...DEF},v);
+  for(const [k,v] of Object.entries(nc)){const t=(list.find(x=>x.id===k)||{}).type;cfgs[k]=Object.assign(cfgs[k]||{},t==='cic'?{...DEF2}:{...DEF},v)}
   for(const k of Object.keys(betsBy))if(!nb[k])betsBy[k]={};
   for(const [k,v] of Object.entries(nb)){const o=getBets(k);for(const x of Object.keys(o))if(!v[x])delete o[x];Object.assign(o,v)}
   for(const k of Object.keys(betsBy))if(!nb[k]){const o=getBets(k);for(const x of Object.keys(o))delete o[x]}
@@ -524,7 +790,7 @@ function ingest(docs){
         }else ingest(snap.docs);
       }else ingest(snap.docs);
       saveLocal();setSync('Sincronizado na nuvem');
-      if(editing&&curSid){fillCfg();live()}else route();
+      if(editing&&curSid){fillCfg();live()}else if(cEd&&curSid){fillK();cLive()}else route();
     },err=>{clearTimeout(timer);setSync('Nuvem indisponível — salvo neste navegador',true)});
   }catch(e){}
 })();
