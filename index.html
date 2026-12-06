@@ -39,7 +39,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 </style>
 <header class="strip"><div class="wrap">
   <a class="back" id="back" href="#inicio" hidden>← Estratégias</a>
-  <h1 id="hTitle">Gestão de Banca</h1><span class="sub" id="hSub">Suas estratégias de Martingale</span>
+  <h1 id="hTitle">Gestão de Banca</h1><span class="sub" id="hSub" hidden></span>
   <span class="sync" id="sync">Carregando…</span>
 </div></header>
 
@@ -718,15 +718,15 @@ function route(){
   const st=sid&&strategies.find(x=>x.id===sid);
   if(st&&st.type==='cic'){
     if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;cEd=null;cDel=null;resetArm=false}
-    $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Gestão de 5 ciclos';
+    $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Gestão de 5 ciclos';$('hSub').hidden=false;
     document.title=st.name+' · Gestão de Banca';fillK();cRender();
   }else if(st){
     if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;delArm=null}
-    $('vHome').hidden=true;$('vCic').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Martingale com recuperação parcial';
+    $('vHome').hidden=true;$('vCic').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Martingale com recuperação parcial';$('hSub').hidden=false;
     document.title=st.name+' · Gestão de Banca';fillCfg();render();
   }else{
     if(editing&&curSid){editing=null}
-    curSid=null;cEd=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('vCic').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='Suas estratégias de Martingale';
+    curSid=null;cEd=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('vCic').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='';$('hSub').hidden=true;
     document.title='Gestão de Banca';renderHome();
   }
 }
