@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão de Banca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: livro-caixa de apostas, direto, sem enfeite — mesa de gráficos de jornal
+   IDEA: a ficha de controle de uma banca: tira de título, painel de números, planilha
+   PICTURE: a stake atual em destaque + curva da banca + a planilha viva
+   COLOUR/TYPE: cobalto #1240e0, branco, tinta; verde/vermelho só para green/red; Space Grotesk + Inter
+   LAYOUT: tira de título, painel em grade, configurações em linha, planilha larga (cartões no celular) */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e9ecf6);--mute:light-dark(#5b6275,#98a0b8);--line:light-dark(#dfe3ee,#232a40);--pale:light-dark(#eef2ff,#121933);--co:light-dark(#1240e0,#5b7cff);--g:light-dark(#0a8a4a,#35c97f);--r:light-dark(#c62828,#ff6b6b);--card:light-dark(#fff,#0f1426)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.wrap{max-width:1400px;margin:0 auto;padding:0 max(3vw,14px)}
+.pos{color:var(--g)}.neg{color:var(--r)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--co);outline-offset:2px}
+.pri{background:var(--co);border-color:var(--co);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.strip{background:var(--co);color:#fff}
+.strip .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding-block:14px}
+.strip h1{margin:0;font-size:26px;line-height:1.05;font-weight:700}
+.strip .sub{opacity:.85;font-size:14px}
+.sync{margin-left:auto;font-size:13px;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:99px;white-space:nowrap}
+</style>
+<header class="strip"><div class="wrap">
+  <h1>Gestão de Banca</h1><span class="sub">Martingale com recuperação parcial · um mercado</span>
+  <span class="sync" id="sync">Carregando…</span>
+</div></header>
+
+<style>
+.dash{padding-block:20px 8px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.3fr);gap:14px;margin-bottom:14px}
+.box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--card)}
+.box .l{font-size:13px;color:var(--mute)}
+.big{font-size:clamp(30px,4vw,44px);font-weight:700;line-height:1.05;white-space:nowrap}
+.stakebox{background:var(--co);border-color:var(--co);color:#fff}.stakebox .l{color:rgba(255,255,255,.8)}
+.stakebox small{display:block;font-size:13px;opacity:.85;margin-top:4px}
+.fig{position:relative;min-height:120px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tiles .box{padding:10px 14px}
+.tiles .v{font-family:"Space Grotesk",sans-serif;font-size:22px;font-weight:600;white-space:nowrap}
+.tiles .s{font-size:13px;color:var(--mute)}
+.warn{margin-top:12px;padding:10px 14px;border-radius:10px;background:light-dark(#fff4e5,#2a1d08);color:light-dark(#7a4100,#ffc46b);font-size:14px;display:none}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero .chart{grid-column:1/-1}}
+@media(max-width:480px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="dash wrap" aria-label="Painel">
+  <div class="hero">
+    <div class="box"><div class="l">Resultado</div><div class="big num" id="dRes">R$ 0,00</div><div class="l" id="dResS">Banca atual R$ 0,00</div></div>
+    <div class="box stakebox"><div class="l">Stake atual</div><div class="big num" id="dStake">—</div><small id="dStakeS"></small></div>
+    <div class="box chart"><div class="l">Evolução da banca</div><div class="fig"><svg id="curve" role="img" aria-label="Curva da banca"></svg></div></div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="warn" id="warn"></div>
+</section>
+
+<style>
+.cfg{padding-block:14px}
+.cfg h2,.sheet h2{font-size:20px;margin:0 0 10px;line-height:1.1}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:13px;color:var(--mute)}
+.f input{height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);width:100%}
+.f .ro{height:46px;display:flex;align-items:center;padding:0 12px;border-radius:10px;background:var(--pale);font-weight:600;white-space:nowrap}
+.f .ro.hl{background:var(--co);color:#fff;font-size:18px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<section class="cfg wrap" aria-label="Configurações">
+  <h2>Configurações da estratégia</h2>
+  <div class="fields">
+    <div class="f"><label for="cStake">Stake inicial (R$)</label><input id="cStake" inputmode="decimal"></div>
+    <div class="f"><label for="cBanca">Banca inicial (R$)</label><input id="cBanca" inputmode="decimal"></div>
+    <div class="f"><label>Banca atual</label><div class="ro num" id="oBanca">—</div></div>
+    <div class="f"><label>Valor a recuperar</label><div class="ro num" id="oRec">—</div></div>
+    <div class="f"><label for="cPct">% de recuperação</label><input id="cPct" inputmode="decimal"></div>
+    <div class="f"><label for="cMult">% a ser recuperada</label><input id="cMult" inputmode="decimal"></div>
+    <div class="f"><label>Meta de recuperação</label><div class="ro num" id="oMeta">—</div></div>
+    <div class="f"><label>Stake atual</label><div class="ro hl num" id="oStake">—</div></div>
+  </div>
+  <p class="hint">Stake = stake inicial + (valor a recuperar × % a ser recuperada × % de recuperação) ÷ (odd − 1). <b>% a ser recuperada</b> define quanto do prejuízo você quer de volta: 100% = só o valor perdido; 120% = o perdido + 20% em cima. <b>% de recuperação</b> define quanto dessa meta entra em cada aposta: 100% = tudo na próxima; 50% = fracionado. Um green ainda paga o lucro normal da stake inicial. A stake atual é calculada com a odd da linha que você está preenchendo e muda a cada dígito.</p>
+</section>
+
+<style>
+.sheet{padding-block:14px 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bar h2{margin:0 auto 0 0}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:var(--pale);text-align:left;font-weight:600;font-size:13px;padding:10px 8px;white-space:nowrap;position:sticky;top:0}
+td{border-top:1px solid var(--line);padding:8px;vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.ed{background:var(--pale)}
+tr.over td{background:light-dark(#fdecec,#2a1010)}
+td input,td select{width:100%;min-width:58px;height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--card);font-size:15px}
+td input.nn{text-align:right;min-width:76px}td input[type=date]{min-width:128px;padding:0 4px}
+td input::placeholder{color:var(--co);font-weight:700;opacity:1}
+.tag{font-size:11px;color:var(--mute);display:block;text-align:right;margin-top:2px;white-space:nowrap}
+.dep{font-weight:700;color:var(--co)}
+.chg{animation:fl 1s}
+@keyframes fl{0%{background:light-dark(#ffe98a,#4a3d00)}100%{background:transparent}}
+.st{align-self:flex-start;display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.st.G{background:light-dark(#dff5e8,#0f3321);color:var(--g)}.st.R{background:light-dark(#fde4e4,#3a1414);color:var(--r)}
+.st.V{background:var(--pale);color:var(--mute)}.st.P{background:light-dark(#fff1cc,#3a2e08);color:light-dark(#8a5a00,#ffcf5c)}
+.act{white-space:nowrap;text-align:right}
+.act button{min-height:38px;padding:0 10px;font-size:14px;margin-left:4px}
+.qg{color:var(--g)}.qr{color:var(--r)}.del{color:var(--r)}
+.empty{padding:40px 16px;text-align:center;color:var(--mute)}
+.io{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.io button{font-size:14px;min-height:40px}
+.msg{font-size:14px}
+@media(max-width:760px){
+  .scroll{border:0;overflow:visible}
+  table,tbody{display:block}thead{display:none}
+  tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--card)}
+  tr.ed{background:var(--pale)}
+  td{border:0;padding:0;display:flex;flex-direction:column;gap:2px}
+  td.n{text-align:left}
+  td::before{content:attr(data-l);font-size:12px;color:var(--mute);font-weight:500}
+  td.w{grid-column:1/-1}td.act{grid-column:1/-1;flex-direction:row;justify-content:flex-end;flex-wrap:wrap;gap:6px}td.act::before{display:none}
+  .act button{min-height:44px;margin:0}
+  .tag{text-align:left}
+}
+</style>
+<section class="sheet wrap" aria-label="Planilha de apostas">
+  <div class="bar">
+    <h2>Apostas</h2>
+    <button class="pri" id="bNew">+ Nova aposta</button>
+  </div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Data</th><th>País</th><th>Campeonato</th><th>Jogo</th><th>Mercado</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="io">
+    <span>Backup:</span>
+    <button id="bCsv">Exportar CSV</button>
+    <button id="bJson">Exportar backup (JSON)</button>
+    <label><button id="bImp" type="button">Importar backup</button><input type="file" id="fImp" accept=".json,application/json" hidden></label>
+    <span class="msg" id="ioMsg"></span>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const LS='banca_martingale_v1';
+const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const fm=v=>v==null||isNaN(v)?'—':brl.format(v);
+const pc=v=>isNaN(v)||!isFinite(v)?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+const num=s=>{if(s==null||s==='')return NaN;if(typeof s==='number')return s;let t=String(s).trim().replace(/\s|R\$/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return parseFloat(t)};
+const nf=v=>isNaN(v)?'':String(Math.round(v*100)/100).replace('.',',');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const brDate=s=>{if(!s)return '';const p=s.split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0].slice(2):s};
+const ST={P:'Pendente',G:'Green',R:'Red',V:'Devolvida'};
+
+let cfg={stake:10,banca:1000,pct:100,mult:100,oddRef:2};
+let bets={};          // id -> aposta salva
+let editing=null;     // rascunho da linha em edição
+let col=null, cloud=false, deferRender=false, delArm=null;
+
+/* ---------- persistência ---------- */
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){cfg={...cfg,...j.cfg};bets=j.bets||{}}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({cfg,bets}))}catch(e){}}
+const queues={};
+function write(id,data){ // uma escrita por vez por documento
+  saveLocal(); if(!col)return Promise.resolve();
+  const run=()=>(data?col.doc(id).set(data):col.doc(id).delete()).catch(e=>{setSync(e.code==='quota_exceeded'?'Limite de armazenamento atingido':'Erro ao salvar na nuvem — salvo neste navegador',true)});
+  queues[id]=(queues[id]||Promise.resolve()).then(run); return queues[id];
+}
+let cfgT=null;
+function saveCfg(){saveLocal();clearTimeout(cfgT);cfgT=setTimeout(()=>write('config',{...cfg}),700)}
+function setSync(t,bad){const s=$('sync');s.textContent=t;s.style.background=bad?'rgba(255,80,80,.35)':''}
+
+/* ---------- motor de cálculo ---------- */
+function list(){const a=Object.values(bets);if(editing&&!bets[editing.id])a.push(editing);return a.sort((x,y)=>x.ord-y.ord)}
+function compute(){
+  const S=cfg.stake||0,p=(isNaN(cfg.pct)?100:cfg.pct)/100*(isNaN(cfg.mult)?100:cfg.mult)/100,B0=cfg.banca||0;
+  let overN=0,R=0,acc=0,peak=B0,maxDD=0,maxDDp=0,inv=0,luc=0,pre=0,g=0,r=0,v=0,pend=0,stk=0,maxStk=0,lastOdd=NaN,open=null;
+  const curve=[B0];
+  const rows=list().map(b=>{
+    const isEd=editing&&editing.id===b.id, d=isEd?editing:b, odd=num(d.odd), Rb=R, balB=B0+acc;
+    const sugg=odd>1?S+Rb*p/(odd-1):NaN;
+    const stake=d.stakeManual?num(d.stake):(isEd?sugg:num(b.stake));
+    let res=null;
+    if(d.st&&d.st!=='P'&&!isNaN(stake)){
+      if(d.resManual&&!isNaN(num(d.res)))res=num(d.res);
+      else res=d.st==='G'?stake*(odd-1):d.st==='R'?-stake:0;
+      if(isNaN(res))res=null;
+    }
+    if(res!=null){
+      inv+=stake;acc+=res;
+      if(res>0){luc+=res;g++;stk=0}else if(res<0){pre-=res;r++;stk++;maxStk=Math.max(maxStk,stk)}else v++;
+      R=Math.max(0,R-res);
+      const bal=B0+acc;curve.push(bal);peak=Math.max(peak,bal);
+      if(peak-bal>maxDD){maxDD=peak-bal;maxDDp=peak?(peak-bal)/peak:0}
+    }else{if(!(isEd&&!bets[b.id]))pend++;if(!isNaN(stake))open={stake,odd,Rb}}
+    if(odd>1)lastOdd=odd;
+    const over=!isNaN(stake)&&stake>balB;if(over)overN++;
+    return {b,d,isEd,odd,Rb,sugg,stake,res,acc:res!=null?acc:null,over,balB};
+  });
+  const bal=B0+acc, edRow=rows.find(x=>x.isEd&&(!x.d.st||x.d.st==='P'));
+  let cur, curNote;
+  if(edRow&&!isNaN(edRow.stake)){cur=edRow.stake;curNote='na odd '+nf(edRow.odd)+' da linha em edição'}
+  else if(open){cur=open.stake;curNote='aposta aberta (odd '+nf(open.odd)+')'}
+  else{cur=NaN;curNote='abra uma nova aposta e digite a odd para calcular'}
+  // quantos reds seguidos a banca aguenta a partir de agora
+  const o=edRow&&edRow.odd>1?edRow.odd:open&&open.odd>1?open.odd:lastOdd>1?lastOdd:2;
+  const oNote=edRow&&edRow.odd>1?'na odd da linha atual':open&&open.odd>1?'na odd da aposta aberta':lastOdd>1?'na última odd usada':'numa odd 2,00 (sem apostas)';
+  let rr=R,bb=bal,n=0;
+  if(S>0)while(n<200){const st=S+rr*p/(o-1);if(st>bb||!isFinite(st))break;bb-=st;rr+=st;n++}
+  return {rows,R,acc,bal,inv,luc,pre,g,r,v,pend,maxDD,maxDDp,curDD:peak-bal,maxStk,cur,curNote,overN,aguenta:n,oAg:o,oNote,curve};
+}
+
+/* ---------- painel ---------- */
+function tile(l,v,s,cls){return '<div class="box"><div class="s">'+l+'</div><div class="v '+(cls||'')+'">'+v+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'}
+function renderDash(c){
+  const sg=v=>v>0?'pos':v<0?'neg':'';
+  $('dRes').textContent=(c.acc>0?'+':'')+fm(c.acc);$('dRes').className='big num '+sg(c.acc);
+  $('dResS').textContent='Banca atual '+fm(c.bal)+' · ROI '+pc(c.inv?c.acc/c.inv:NaN);
+  $('dStake').textContent=fm(c.cur);
+  $('dStakeS').textContent=(c.R>0?'Meta '+fm(c.R*(isNaN(cfg.mult)?100:cfg.mult)/100)+' ('+nf(cfg.mult)+'% de '+fm(c.R)+') · ':'Sem perdas a recuperar · ')+c.curNote;
+  const set=c.g+c.r;
+  $('tiles').innerHTML=[
+    tile('Banca atual',fm(c.bal),'Inicial '+fm(cfg.banca)),
+    tile('ROI',pc(c.inv?c.acc/c.inv:NaN),'sobre o valor investido',sg(c.acc)),
+    tile('Winrate',pc(set?c.g/set:NaN),c.g+' greens · '+c.r+' reds'),
+    tile('Drawdown máximo',fm(c.maxDD),pc(c.maxDDp)+' do pico · atual '+fm(c.curDD),c.maxDD>0?'neg':''),
+    tile('Apostas',String(c.g+c.r+c.v),(c.v?c.v+' devolvidas · ':'')+c.pend+' em aberto'),
+    tile('Com lucro',String(c.g),'apostas positivas','pos'),
+    tile('Com prejuízo',String(c.r),'apostas negativas','neg'),
+    tile('Lucro somado',fm(c.luc),'soma dos greens','pos'),
+    tile('Prejuízo somado',fm(c.pre),'soma dos reds','neg'),
+    tile('Valor investido',fm(c.inv),'soma das stakes'),
+    tile('Valor a recuperar',fm(c.R),'maior sequência: '+c.maxStk+' reds',c.R>0?'neg':''),
+    tile('Fôlego da banca',c.aguenta+' reds','seguidos '+c.oNote+' ('+nf(c.oAg)+')',c.aguenta<6?'neg':'')
+  ].join('');
+  const ratio=isNaN(c.cur)?0:c.bal>0?c.cur/c.bal:1, w=$('warn');
+  if(!isNaN(c.cur)&&c.cur>c.bal){w.style.display='block';w.textContent='Banca insuficiente: a stake atual ('+fm(c.cur)+') é maior que a banca ('+fm(c.bal)+'). Na vida real a banca quebrou aqui.'}
+  else if(c.overN){w.style.display='block';w.textContent='Atenção: '+c.overN+' aposta(s) da planilha usaram stake maior que a banca disponível no momento (linhas em vermelho). O resultado acima não seria possível na prática.'}
+  else if(ratio>=.1||c.aguenta<6){w.style.display='block';w.textContent='Atenção: a stake atual é '+pc(ratio)+' da banca e ela aguenta só '+c.aguenta+' reds seguidos nessa configuração. Considere reduzir a % de recuperação ou a stake inicial.'}
+  else w.style.display='none';
+  ['oBanca','oRec','oStake','oMeta'].forEach((k,i)=>$(k).textContent=fm([c.bal,c.R,c.cur,c.R*(isNaN(cfg.mult)?100:cfg.mult)/100][i]));
+  lastCurve=c.curve;drawCurve();
+}
+let lastCurve=[];
+const svg=$('curve');
+function drawCurve(){
+  const W=svg.clientWidth,H=svg.clientHeight,d=lastCurve;if(!W||!H)return;
+  if(d.length<2){svg.innerHTML='<text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" font-size="13" fill="currentColor" opacity=".5">A curva aparece após a primeira aposta resolvida</text>';return}
+  const mn=Math.min(...d),mx=Math.max(...d),pad=6,rg=mx-mn||1;
+  const X=i=>pad+i*(W-2*pad)/(d.length-1),Y=v=>H-18-(v-mn)*(H-30)/rg;
+  const pts=d.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+  const base=Y(d[0]),up=d[d.length-1]>=d[0];
+  svg.innerHTML='<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+base+'" y2="'+base+'" stroke="currentColor" opacity=".25" stroke-dasharray="3 4"/>'+
+    '<polyline points="'+pts+'" fill="none" stroke="'+(up?'var(--g)':'var(--r)')+'" stroke-width="2.5" stroke-linejoin="round"/>'+
+    '<text x="'+pad+'" y="'+(H-3)+'" font-size="12" fill="currentColor" opacity=".6">mín '+esc(fm(mn))+'</text>'+
+    '<text x="'+(W-pad)+'" y="'+(H-3)+'" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">máx '+esc(fm(mx))+'</text>';
+}
+const curveRO=new ResizeObserver(drawCurve);curveRO.observe(svg);
+
+/* ---------- planilha ---------- */
+const TXT=[['date','Data'],['pais','País'],['camp','Campeonato'],['jogo','Jogo'],['merc','Mercado']];
+function rowHtml(x,c){
+  const b=x.d,id=esc(b.id),edAfter=editing&&!x.isEd&&x.b.ord>editing.ord;
+  const resTxt=x.res==null?'—':(x.res>0?'+':'')+fm(x.res), rc=x.res>0?'pos':x.res<0?'neg':'';
+  if(!x.isEd){
+    const acts=(b.st==='P'?'<button class="qg" data-a="G" data-id="'+id+'">Green</button><button class="qr" data-a="R" data-id="'+id+'">Red</button>':'')+'<button data-a="edit" data-id="'+id+'">Editar</button>';
+    return '<tr'+(x.over?' class="over"':'')+'><td data-l="Data">'+esc(brDate(b.date))+'</td><td data-l="País">'+esc(b.pais)+'</td><td data-l="Campeonato">'+esc(b.camp)+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td>'+
+      '<td class="n" data-l="Odd">'+esc(nf(x.odd))+'</td><td class="n" data-l="Stake">'+fm(x.stake)+(x.over?'<span class="tag neg">maior que a banca</span>':'')+'</td>'+
+      '<td data-l="Green/Red"><span class="st '+esc(b.st||'P')+'">'+ST[b.st||'P']+'</span></td>'+
+      '<td class="n '+rc+'" data-l="Resultado" data-k="res-'+id+'">'+resTxt+'</td><td class="n'+(edAfter?' dep':'')+'" data-l="Acumulado" data-k="acc-'+id+'">'+(x.acc==null?'—':fm(x.acc))+'</td>'+
+      '<td class="act">'+acts+'</td></tr>';
+  }
+  const inp=(k,l,type)=>'<td'+(k==='jogo'?' class="w"':'')+' data-l="'+l+'"><input data-f="'+k+'" '+(type==='date'?'type="date"':'type="text"')+' value="'+esc(b[k])+'" aria-label="'+l+'"></td>';
+  const opts=Object.keys(ST).map(k=>'<option value="'+k+'"'+((b.st||'P')===k?' selected':'')+'>'+ST[k]+'</option>').join('');
+  const del=bets[b.id]?'<button class="del" data-a="del" id="bDel">'+(delArm===b.id?'Confirmar exclusão':'Excluir')+'</button>':'';
+  return '<tr class="ed">'+TXT.map(([k,l])=>inp(k,l,k==='date'?'date':'')).join('')+
+    '<td class="n" data-l="Odd"><input class="nn" data-f="odd" inputmode="decimal" value="'+esc(typeof b.odd==='number'?nf(b.odd):b.odd)+'" aria-label="Odd" placeholder="ex: 1,80"></td>'+
+    '<td class="n" data-l="Stake"><input class="nn" data-f="stake" inputmode="decimal" value="'+(b.stakeManual?esc(typeof b.stake==='number'?nf(b.stake):b.stake):'')+'" aria-label="Stake" data-k="stk-'+id+'" placeholder="'+esc(isNaN(x.sugg)?'informe a odd':nf(x.sugg))+'"><span class="tag" data-k="stkt-'+id+'">'+(b.stakeManual?'manual · sugerida '+fm(x.sugg):'automática · a recuperar '+fm(x.Rb))+'</span><span class="tag neg" data-k="ov-'+id+'">'+(x.over?'maior que a banca ('+fm(x.balB)+')':'')+'</span></td>'+
+    '<td data-l="Green/Red"><select data-f="st" aria-label="Green/Red">'+opts+'</select></td>'+
+    '<td class="n" data-l="Resultado"><input class="nn" data-f="res" inputmode="decimal" value="'+(b.resManual?esc(typeof b.res==='number'?nf(b.res):b.res):'')+'" aria-label="Resultado" data-k="resi-'+id+'" placeholder="'+esc(x.res==null?'—':nf(x.res))+'"><span class="tag">'+(b.resManual?'manual (cashout)':'automático')+'</span></td>'+
+    '<td class="n dep" data-l="Acumulado" data-k="acc-'+id+'">'+(x.acc==null?'—':fm(x.acc))+'</td>'+
+    '<td class="act">'+del+'<button data-a="cancel">Cancelar</button><button class="pri" data-a="save">Salvar</button></td></tr>';
+}
+function render(){
+  const c=compute();renderDash(c);
+  $('rows').innerHTML=c.rows.length?c.rows.map(x=>rowHtml(x,c)).join(''):'<tr><td colspan="11" class="empty w">Nenhuma aposta ainda. Confira as configurações acima e toque em <b>+ Nova aposta</b>.</td></tr>';
+  $('bNew').disabled=!!editing;
+}
+// atualização em tempo real sem redesenhar os campos (mantém o foco)
+function live(){
+  const c=compute();renderDash(c);
+  const put=(k,t,cls)=>{const el=document.querySelector('[data-k="'+k+'"]');if(!el)return;
+    if(el.tagName==='INPUT'){if(el.placeholder!==t){el.placeholder=t;el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}return}
+    if(cls!=null)el.className=cls+(el.className.includes('dep')?' dep':'');
+    if(el.textContent!==t){el.textContent=t;el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}};
+  c.rows.forEach(x=>{const id=x.d.id;
+    if(x.isEd){put('stk-'+id,isNaN(x.sugg)?'informe a odd':nf(x.sugg));put('resi-'+id,x.res==null?'—':nf(x.res));
+      const ov=document.querySelector('[data-k="ov-'+id+'"]');if(ov)ov.textContent=x.over?'maior que a banca ('+fm(x.balB)+')':'';
+      const t=document.querySelector('[data-k="stkt-'+id+'"]');if(t)t.textContent=x.d.stakeManual?'manual · sugerida '+fm(x.sugg):'automática · a recuperar '+fm(x.Rb)}
+    else put('res-'+id,x.res==null?'—':(x.res>0?'+':'')+fm(x.res),'n '+(x.res>0?'pos':x.res<0?'neg':''));
+    put('acc-'+id,x.acc==null?'—':fm(x.acc));
+  });
+}
+
+/* ---------- ações ---------- */
+function newBet(){
+  if(editing)return;
+  const last=list().slice(-1)[0]||{};
+  editing={id:'b_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ord:Date.now(),date:today(),pais:last.pais||'',camp:last.camp||'',jogo:'',merc:last.merc||'',odd:'',stake:'',stakeManual:false,st:'P',res:'',resManual:false};
+  render();const j=document.querySelector('tr.ed input[data-f="jogo"]');if(j){j.focus();j.scrollIntoView({block:'center'})}
+}
+function saveEdit(){
+  const c=compute(),x=c.rows.find(r=>r.isEd);if(!x)return;
+  if(!(x.odd>1)){flashMsg('Informe uma odd maior que 1.');document.querySelector('tr.ed [data-f="odd"]')?.focus();return}
+  if(isNaN(x.stake)||x.stake<=0){flashMsg('Stake inválida.');return}
+  const b={...editing,stake:Math.round(x.stake*100)/100,odd:x.odd,saved:true};
+  if(!b.resManual)b.res='';
+  bets[b.id]=b;editing=null;delArm=null;write(b.id,b);render();
+}
+function settle(id,st){const b=bets[id];if(!b)return;const nb={...b,st,resManual:false,res:''};bets[id]=nb;write(id,nb);render()}
+function flashMsg(t){const m=$('ioMsg');m.textContent=t;clearTimeout(flashMsg.t);flashMsg.t=setTimeout(()=>m.textContent='',4000)}
+
+$('bNew').addEventListener('click',newBet);
+$('rows').addEventListener('click',e=>{
+  const bt=e.target.closest('button');if(!bt)return;const a=bt.dataset.a,id=bt.dataset.id;
+  if(a==='G'||a==='R')settle(id,a);
+  else if(a==='edit'){if(editing)saveEdit();if(editing)return;editing={...bets[id]};render()}
+  else if(a==='save')saveEdit();
+  else if(a==='cancel'){editing=null;delArm=null;render();if(deferRender)deferRender=false}
+  else if(a==='del'){if(delArm!==editing.id){delArm=editing.id;bt.textContent='Confirmar exclusão';return}
+    const idd=editing.id;delete bets[idd];editing=null;delArm=null;write(idd,null);render()}
+});
+$('rows').addEventListener('input',e=>{
+  const f=e.target.dataset.f;if(!f||!editing)return;const v=e.target.value;
+  editing[f]=v;
+  if(f==='stake')editing.stakeManual=v.trim()!=='';
+  if(f==='res')editing.resManual=v.trim()!=='';
+  if(f==='st'){render();return}
+  live();
+});
+$('rows').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();saveEdit()}if(e.key==='Escape'&&editing){editing=null;render()}});
+
+const CF=[['cStake','stake'],['cBanca','banca'],['cPct','pct'],['cMult','mult']];
+function fillCfg(){CF.forEach(([i,k])=>{if(document.activeElement!==$(i))$(i).value=nf(cfg[k])})}
+CF.forEach(([i,k])=>$(i).addEventListener('input',()=>{const v=num($(i).value);if(!isNaN(v)&&v>=0){cfg[k]=v;saveCfg();live()}}));
+
+/* ---------- backup ---------- */
+async function give(name,data,mime){
+  let dl=null;try{dl=await window.claude?.use?.('downloads')}catch(e){}
+  if(dl){try{await dl.save({filename:name,data});flashMsg('Arquivo salvo: '+name)}catch(e){flashMsg(e&&e.code==='declined'?'Download cancelado.':'Não foi possível salvar o arquivo aqui.')}return}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove();flashMsg('Arquivo gerado: '+name)}
+  catch(e){try{await navigator.clipboard.writeText(data);flashMsg('Download bloqueado: conteúdo copiado para a área de transferência.')}catch(_){flashMsg('Não foi possível exportar aqui.')}}
+}
+$('bCsv').addEventListener('click',()=>{
+  const c=compute(),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',d=v=>isNaN(v)||v==null?'':String(Math.round(v*100)/100).replace('.',',');
+  const lines=['Data;País;Campeonato;Jogo;Mercado;Odd;Stake;Green/Red;Resultado;Acumulado'].concat(c.rows.filter(x=>!x.isEd||bets[x.d.id]).map(x=>[q(brDate(x.d.date)),q(x.d.pais),q(x.d.camp),q(x.d.jogo),q(x.d.merc),d(x.odd),d(x.stake),q(ST[x.d.st||'P']),d(x.res),d(x.acc)].join(';')));
+  give('apostas-'+today()+'.csv','﻿'+lines.join('\n'),'text/csv');
+});
+$('bJson').addEventListener('click',()=>give('backup-banca-'+today()+'.json',JSON.stringify({cfg,bets:Object.values(bets)},null,1),'application/json'));
+$('bImp').addEventListener('click',()=>$('fImp').click());
+let impArm=null;
+$('fImp').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!j||!Array.isArray(j.bets))throw 0;
+    impArm=j;$('ioMsg').innerHTML='';const m=$('ioMsg');m.append('Substituir tudo por '+j.bets.length+' apostas do arquivo? ');
+    const ok=document.createElement('button');ok.textContent='Sim, substituir';ok.className='del';m.append(ok);
+    ok.onclick=async()=>{const old=Object.keys(bets);bets={};impArm.bets.forEach(b=>{if(b&&b.id)bets[b.id]={...b,id:String(b.id)}});cfg={...cfg,...(impArm.cfg||{})};
+      for(const id of old)if(!bets[id])write(id,null);for(const b of Object.values(bets))write(b.id,b);write('config',{...cfg});fillCfg();editing=null;render();m.textContent='Backup importado.'};
+  }catch(_){flashMsg('Arquivo inválido.')}
+});
+
+/* ---------- início ---------- */
+loadLocal();fillCfg();render();setSync('Salvo neste navegador');
+(async()=>{
+  try{
+    if(!window.claude?.use)return;
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    const uid=db&&user?await user.id():null;if(!uid)return;
+    col=db.collection('data/users/'+uid);
+    let first=true;const timer=setTimeout(()=>setSync('Nuvem indisponível — salvo neste navegador',true),10000);
+    col.onSnapshot(snap=>{
+      if(snap.metadata.fromCache&&first)return;
+      clearTimeout(timer);
+      const nb={};let nc=null;
+      snap.docs.forEach(d=>{const v=d.data();if(!v)return;if(d.id==='config')nc=v;else if(d.id.startsWith('b_'))nb[d.id]=v});
+      if(first){first=false;cloud=true;
+        if(!snap.size&&Object.keys(bets).length){Object.values(bets).forEach(b=>write(b.id,b));write('config',{...cfg})} // migra dados locais
+        else{bets=nb;if(nc)cfg={...cfg,...nc}}
+      }else{bets=nb;if(nc)cfg={...cfg,...nc}}
+      saveLocal();setSync('Sincronizado na nuvem');fillCfg();
+      if(editing)live();else render();
+    },err=>{clearTimeout(timer);setSync('Nuvem indisponível — salvo neste navegador',true)});
+  }catch(e){}
+})();
+}
+</script>
+</body>
+</html>
