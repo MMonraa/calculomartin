@@ -832,7 +832,7 @@ async function gSync(){
   }
   gBusy=false;renderG();if(gAgain){gAgain=false;gSchedule()}
 }
-function gSchedule(){if(inClaude()||!gTok||!gId)return;clearTimeout(gTimer);gTimer=setTimeout(gSync,1500)}
+function gSchedule(){if(inClaude()||!gTok||!gId)return;clearTimeout(gTimer);gTimer=setTimeout(gSync,400)}
 async function gConnect(tok){
   gTok=tok.trim();gErr='';renderG('Conectando…');
   try{
@@ -846,8 +846,8 @@ async function gConnect(tok){
 function renderG(msg){
   const b=$('gBox');if(!b)return;if(inClaude()){b.hidden=true;return}b.hidden=false;
   if(gTok&&gId){
-    const t=gLast?new Date(gLast).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
-    b.innerHTML='<h3>Abrir em outros computadores</h3><p class="'+(gErr?'er':'ok')+'">'+esc(gErr||('Sincronizado com seu GitHub · última vez às '+t))+'</p><p>Neste computador está tudo ligado. Em outro computador, abra este mesmo endereço e conecte com o mesmo token (ou um novo, também com a permissão gist).</p><div class="row"><button id="gNow">Sincronizar agora</button><button id="gOff" class="del">Desconectar este navegador</button></div>';
+    const t=gLast?new Date(gLast).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+    b.innerHTML='<h3>Abrir em outros computadores</h3><p class="'+(gErr?'er':'ok')+'">'+esc(gErr||('Sincronização automática ligada · última às '+t))+'</p><p>Cada mudança é enviada na hora, e o que for alterado em outro computador aparece aqui em até 10 segundos. Em outro computador, abra este mesmo endereço e conecte com o mesmo token (ou um novo, também com a permissão gist).</p><div class="row"><button id="gOff" class="del">Desconectar este navegador</button></div>';
   }else{
     b.innerHTML='<h3>Abrir em outros computadores</h3><p>Hoje os dados ficam só neste navegador. Para ver as mesmas estratégias em qualquer computador, ligue a sincronização com um Gist privado da sua conta do GitHub. Faça isso uma vez em cada computador:</p>'+
       '<ol><li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Gestao%20de%20Banca" target="_blank" rel="noopener">Crie um token no GitHub</a> marcando <b>só</b> a permissão <b>gist</b>, gere e copie o código (começa com ghp_).</li><li>Cole abaixo e toque em <b>Conectar</b>. No primeiro computador o app cria o Gist; nos outros, ele encontra e baixa os dados.</li></ol>'+
@@ -857,10 +857,9 @@ function renderG(msg){
 }
 $('gBox').addEventListener('submit',e=>{e.preventDefault();const v=$('gIn').value;if(v.trim())gConnect(v)});
 $('gBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='gNow')gSync();
   if(b.id==='gOff'){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Confirmar: desconectar';return}gTok=null;gId=null;lss(LST,null);lss(LSG,null);gErr='';setSync('Salvo neste navegador');renderG()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gSync()});
-const gPoll=setInterval(()=>{if(document.visibilityState==='visible')gSync()},60000);
+const gPoll=setInterval(()=>{if(document.visibilityState==='visible')gSync()},10000);   // busca mudanças dos outros computadores a cada 10 s
 
 /* ---------- início ---------- */
 loadLocal();seedDocs();route();setSync('Salvo neste navegador');renderG();if(gTok&&gId)gSync();
