@@ -85,6 +85,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     </div>
     <input id="nName" placeholder="Nome da estratégia, ex: Over 1,5 HT" aria-label="Nome da nova estratégia" maxlength="60"><button class="pri" type="submit">+ Criar estratégia</button></form>
   <div class="cards" id="cards"></div>
+  <style>
+  .gbox{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--pale);max-width:760px}
+  .gbox h3{margin:0 0 6px;font:600 18px/1.2 "Space Grotesk",sans-serif}
+  .gbox p,.gbox li{font-size:14px;margin:4px 0}.gbox ol{margin:6px 0 10px;padding-left:20px}
+  .gbox a{color:var(--co);font-weight:600}
+  .gbox form,.gbox .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .gbox input{flex:1 1 240px;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card)}
+  .gbox .ok{color:var(--g);font-weight:600}.gbox .er{color:var(--r);font-size:14px}
+  </style>
+  <div class="gbox" id="gBox" hidden></div>
 </section>
 
 <div id="vStrat" hidden>
@@ -295,15 +305,18 @@ let col=null, cloud=false, deferRender=false, delArm=null;
 /* ---------- persistência ---------- */
 function loadLocal(){try{
   const j=JSON.parse(localStorage.getItem(LS)||'null');
-  if(j){strategies=j.strategies||[];cfgs=j.cfgs||{};betsBy=j.betsBy||{};return}
+  if(j){strategies=j.strategies||[];cfgs=j.cfgs||{};betsBy=j.betsBy||{};strategiesDel=Array.isArray(j.del)?j.del:[];return}
   const o=JSON.parse(localStorage.getItem(LS1)||'null'); // versão de uma estratégia só
   if(o&&(o.cfg||o.bets)){strategies=[{id:'principal',name:'Estratégia 1',ord:0}];cfgs.principal={...DEF,...o.cfg};betsBy.principal=o.bets||{}}
 }catch(e){}}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({strategies,cfgs,betsBy}))}catch(e){}}
-const saveList=()=>write('strategies',{list:strategies});
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({strategies,cfgs,betsBy,del:strategiesDel}))}catch(e){}}
+let strategiesDel=[];
+const saveList=()=>write('strategies',{list:strategies,del:strategiesDel});
 const queues={};
 function write(id,data){ // uma escrita por vez por documento
-  saveLocal();if(data&&id.startsWith('b_')&&!data.sid&&curSid)data={...data,sid:curSid}; if(!col)return Promise.resolve();
+  saveLocal();if(data&&id.startsWith('b_')&&!data.sid&&curSid)data={...data,sid:curSid};
+  docs[id]={v:data?JSON.parse(JSON.stringify(data)):null,t:Date.now()};saveDocs();gSchedule();
+  if(!col)return Promise.resolve();
   const run=()=>(data?col.doc(id).set(data):col.doc(id).delete()).catch(e=>{setSync(e.code==='quota_exceeded'?'Limite de armazenamento atingido':'Erro ao salvar na nuvem — salvo neste navegador',true)});
   queues[id]=(queues[id]||Promise.resolve()).then(run); return queues[id];
 }
@@ -751,18 +764,110 @@ $('cards').addEventListener('click',e=>{
   else if(a==='del'){
     if(delSArm!==id){delSArm=id;renaming=null;renderHome();return}
     const B=getBets(id);for(const k of Object.keys(B))write(k,null);
-    strategies=strategies.filter(x=>x.id!==id);delete cfgs[id];delete betsBy[id];write('cfg_'+id,null);if(id==='principal')write('config',null);saveList();delSArm=null;renderHome();
+    strategies=strategies.filter(x=>x.id!==id);if(!strategiesDel.includes(id))strategiesDel.push(id);delete cfgs[id];delete betsBy[id];write('cfg_'+id,null);if(id==='principal')write('config',null);saveList();delSArm=null;renderHome();
   }
 });
 $('cards').addEventListener('keydown',e=>{const i=e.target.closest('[data-ren]');if(!i)return;
   if(e.key==='Enter'){e.preventDefault();document.querySelector('[data-s="okren"]').click()}if(e.key==='Escape'){renaming=null;renderHome()}});
 
+/* ---------- sincronização pelo GitHub (Gist privado) — só fora do Claude ---------- */
+const LSD='banca_docs',LST='banca_gist_token',LSG='banca_gist_id',GF='gestao-banca-dados.json';
+const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}}, lss=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+let docs={};try{docs=JSON.parse(lsg(LSD)||'{}')||{}}catch(e){docs={}}
+let gTok=lsg(LST),gId=lsg(LSG),gBusy=false,gAgain=false,gTimer=null,gLast=0,gErr='';
+const inClaude=()=>!!(window.claude&&window.claude.use);
+function saveDocs(){lss(LSD,JSON.stringify(docs))}
+function seedDocs(){ // garante que tudo o que existe neste navegador está nos documentos (nada fica de fora da sincronização)
+  const t=1,sd=docs.strategies&&docs.strategies.v;
+  const L=sd&&Array.isArray(sd.list)?sd.list:[],del=sd&&Array.isArray(sd.del)?sd.del:[];
+  const miss=strategies.filter(x=>!L.find(y=>y.id===x.id)&&!del.includes(x.id));
+  if(!sd&&strategies.length)docs.strategies={v:{list:strategies,del:[]},t};
+  else if(miss.length)docs.strategies={v:{list:[...L,...miss],del},t:docs.strategies.t};
+  for(const [sid,c] of Object.entries(cfgs))if(!docs['cfg_'+sid])docs['cfg_'+sid]={v:{...c},t};
+  for(const [sid,B] of Object.entries(betsBy))for(const b of Object.values(B))if(!docs[b.id])docs[b.id]={v:{...b,sid:b.sid||sid},t};
+  saveDocs();
+}
+function mergeList(a,b){ // junta as listas de estratégias dos dois lados; exclusões (del) valem para os dois
+  const A=a&&a.v||{},B=b&&b.v||{},del=[...new Set([...(A.del||[]),...(B.del||[])])];
+  const newer=(b&&a&&b.t>a.t)?B:A,older=newer===A?B:A,m=new Map();
+  for(const x of [...(older.list||[]),...(newer.list||[])])if(x&&x.id&&!del.includes(x.id))m.set(x.id,x);
+  return {v:{list:[...m.values()],del},t:Math.max(a?a.t:0,b?b.t:0)};
+}
+async function gh(path,opt={}){
+  const r=await fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+gTok,Accept:'application/vnd.github+json','Content-Type':'application/json'}});
+  if(!r.ok)throw new Error(String(r.status));return r.json();
+}
+async function gRead(){
+  const g=await gh('/gists/'+gId),f=g.files&&g.files[GF];if(!f)return {};
+  let c=f.content;if(f.truncated)c=await (await fetch(f.raw_url)).text();
+  const j=JSON.parse(c||'{}');return j.docs||{};
+}
+function gMerge(remote,local){ // documento a documento, vence a alteração mais recente; a lista de estratégias é somada
+  const o={...remote};let lc=false,rc=false;
+  for(const [k,v] of Object.entries(local)){if(k==='strategies')continue;const r=remote[k];if(!r||v.t>r.t){o[k]=v;rc=true}else if(r.t>v.t)lc=true}
+  for(const k of Object.keys(remote))if(k!=='strategies'&&!local[k])lc=true;
+  if(remote.strategies||local.strategies){
+    const m=mergeList(remote.strategies,local.strategies),js=x=>JSON.stringify(x&&x.v||null);o.strategies=m;
+    if(js(m)!==js(remote.strategies))rc=true;if(js(m)!==js(local.strategies))lc=true;
+  }
+  return {o,lc,rc};
+}
+function applyDocs(){
+  ingest(Object.entries(docs).map(([id,x])=>({id,data:()=>x.v||undefined})));saveLocal();
+  if(editing&&curSid){fillCfg();live()}else if(cEd&&curSid){fillK();cLive()}else route();
+}
+async function gSync(){
+  if(inClaude()||!gTok||!gId)return;
+  if(gBusy){gAgain=true;return}gBusy=true;
+  try{
+    setSync('Sincronizando…');
+    seedDocs();const remote=await gRead(),{o,lc,rc}=gMerge(remote,docs);
+    if(rc)await gh('/gists/'+gId,{method:'PATCH',body:JSON.stringify({files:{[GF]:{content:JSON.stringify({v:1,app:'Gestão de Banca',docs:o})}}})});
+    const latest=docs;docs=gMerge(o,latest).o;saveDocs();   // não perde o que foi digitado durante a sincronização
+    if(lc)applyDocs();
+    gLast=Date.now();gErr='';setSync('Sincronizado com o GitHub');
+  }catch(e){
+    gErr=e.message==='401'?'O token foi recusado pelo GitHub (expirou ou foi apagado). Desconecte e conecte com um token novo.':e.message==='404'?'O Gist de dados não foi encontrado. Desconecte e conecte de novo.':'Sem conexão com o GitHub agora. Seus dados continuam salvos neste navegador.';
+    setSync(e.message==='401'?'Token do GitHub inválido':'Não sincronizado — salvo neste navegador',true);
+  }
+  gBusy=false;renderG();if(gAgain){gAgain=false;gSchedule()}
+}
+function gSchedule(){if(inClaude()||!gTok||!gId)return;clearTimeout(gTimer);gTimer=setTimeout(gSync,1500)}
+async function gConnect(tok){
+  gTok=tok.trim();gErr='';renderG('Conectando…');
+  try{
+    let id=null;
+    for(let page=1;page<=5&&!id;page++){const L=await gh('/gists?per_page=100&page='+page);const f=L.find(g=>g.files&&g.files[GF]);if(f)id=f.id;if(L.length<100)break}
+    seedDocs();
+    if(!id){const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'Gestão de Banca — dados do app (não apagar)',public:false,files:{[GF]:{content:JSON.stringify({v:1,app:'Gestão de Banca',docs})}}})});id=g.id}
+    gId=id;lss(LST,gTok);lss(LSG,gId);await gSync();
+  }catch(e){gTok=lsg(LST);gErr=e.message==='401'?'Token recusado. Confira se copiou inteiro e se marcou a permissão "gist".':'Não consegui falar com o GitHub ('+e.message+'). Tente de novo.';renderG()}
+}
+function renderG(msg){
+  const b=$('gBox');if(!b)return;if(inClaude()){b.hidden=true;return}b.hidden=false;
+  if(gTok&&gId){
+    const t=gLast?new Date(gLast).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
+    b.innerHTML='<h3>Abrir em outros computadores</h3><p class="'+(gErr?'er':'ok')+'">'+esc(gErr||('Sincronizado com seu GitHub · última vez às '+t))+'</p><p>Neste computador está tudo ligado. Em outro computador, abra este mesmo endereço e conecte com o mesmo token (ou um novo, também com a permissão gist).</p><div class="row"><button id="gNow">Sincronizar agora</button><button id="gOff" class="del">Desconectar este navegador</button></div>';
+  }else{
+    b.innerHTML='<h3>Abrir em outros computadores</h3><p>Hoje os dados ficam só neste navegador. Para ver as mesmas estratégias em qualquer computador, ligue a sincronização com um Gist privado da sua conta do GitHub. Faça isso uma vez em cada computador:</p>'+
+      '<ol><li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Gestao%20de%20Banca" target="_blank" rel="noopener">Crie um token no GitHub</a> marcando <b>só</b> a permissão <b>gist</b>, gere e copie o código (começa com ghp_).</li><li>Cole abaixo e toque em <b>Conectar</b>. No primeiro computador o app cria o Gist; nos outros, ele encontra e baixa os dados.</li></ol>'+
+      '<form id="gForm"><input type="password" id="gIn" placeholder="Cole o token aqui (ghp_…)" autocomplete="off" aria-label="Token do GitHub"><button class="pri" type="submit">Conectar</button></form>'+
+      '<p class="'+(gErr?'er':'')+'">'+esc(msg||gErr||'O token fica salvo só neste navegador e dá acesso apenas aos seus Gists.')+'</p>';
+  }
+}
+$('gBox').addEventListener('submit',e=>{e.preventDefault();const v=$('gIn').value;if(v.trim())gConnect(v)});
+$('gBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='gNow')gSync();
+  if(b.id==='gOff'){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Confirmar: desconectar';return}gTok=null;gId=null;lss(LST,null);lss(LSG,null);gErr='';setSync('Salvo neste navegador');renderG()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gSync()});
+const gPoll=setInterval(()=>{if(document.visibilityState==='visible')gSync()},60000);
+
 /* ---------- início ---------- */
-loadLocal();route();setSync('Salvo neste navegador');
+loadLocal();seedDocs();route();setSync('Salvo neste navegador');renderG();if(gTok&&gId)gSync();
 function ingest(docs){
   const nb={},nc={};let list=null,legacy=null,legacyBets=false;
   docs.forEach(d=>{const v=d.data();if(!v)return;
-    if(d.id==='strategies')list=Array.isArray(v.list)?v.list:[];
+    if(d.id==='strategies'){list=Array.isArray(v.list)?v.list:[];strategiesDel=Array.isArray(v.del)?v.del:[];list=list.filter(x=>!strategiesDel.includes(x.id))}
     else if(d.id==='config')legacy=v;
     else if(d.id.startsWith('cfg_'))nc[d.id.slice(4)]=v;
     else if(d.id.startsWith('b_')){const sid=v.sid||'principal';if(!v.sid)legacyBets=true;(nb[sid]||(nb[sid]={}))[d.id]=v}});
