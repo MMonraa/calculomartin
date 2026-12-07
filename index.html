@@ -135,10 +135,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="f"><label>Valor a recuperar</label><div class="ro num" id="oRec">—</div></div>
     <div class="f"><label for="cPct">% de recuperação</label><input id="cPct" inputmode="decimal"></div>
     <div class="f"><label for="cMult">% a ser recuperada</label><input id="cMult" inputmode="decimal"></div>
+    <div class="f"><label>Total de prejuízo</label><div class="ro num" id="oLoss">—</div></div>
     <div class="f"><label>Meta de recuperação</label><div class="ro num" id="oMeta">—</div></div>
     <div class="f"><label>Stake atual</label><div class="ro hl num" id="oStake">—</div></div>
   </div>
-  <p class="hint">Sem perdas, a stake é a <b>stake inicial</b>. Depois de um red, a <b>meta de recuperação</b> = prejuízo × <b>% a ser recuperada</b> (100% = só o perdido; 125% = o perdido + 25%). Cada green recupera uma parcela = meta × <b>% de recuperação</b> (100% = tudo no próximo green; 50% = em dois greens), e a stake é a parcela ÷ (odd − 1), arredondada para cima no centavo. Quando a meta zera, volta a stake inicial. Um novo red no meio soma o prejuízo à meta e recalcula as parcelas. A stake usa a odd da linha que você está preenchendo.</p>
+  <p class="hint">Sem perdas, a stake é a <b>stake inicial</b>. <b>Total de prejuízo</b> = soma dos reds desde que a meta zerou pela última vez. <b>Meta de recuperação</b> = total de prejuízo × <b>% a ser recuperada</b> (ex.: R$10 × 150% = R$15). Cada green recupera uma parcela = meta × <b>% de recuperação</b> (100% = tudo no próximo green; 50% = em dois greens), limitada ao que falta; <b>valor a recuperar</b> é o que ainda falta da meta. A stake é a parcela ÷ (odd − 1), arredondada para cima no centavo. Quando o valor a recuperar zera, volta a stake inicial e o total de prejuízo recomeça do zero. A stake usa a odd da linha que você está preenchendo.</p>
 </section>
 
 <style>
@@ -315,12 +316,12 @@ function list(B=bets,ed=editing){const a=Object.values(B);if(ed&&!B[ed.id])a.pus
 function compute(C=cfg,B=bets,editing=window.__ed){
   const S=C.stake||0,pr=(isNaN(C.pct)?100:C.pct)/100,mu=(isNaN(C.mult)?100:C.mult)/100,B0=C.banca||0;
   const up=v=>Math.ceil(v*100-1e-9)/100;   // arredonda para cima: o green cobre a parcela inteira
-  let Mref=0;   // meta no momento do último red (base das parcelas)
+  let SL=0;   // total de prejuízo da sequência atual (soma dos reds desde a última vez que a meta zerou)
   let overN=0,R=0,acc=0,peak=B0,maxDD=0,maxDDp=0,inv=0,luc=0,pre=0,g=0,r=0,v=0,pend=0,stk=0,maxStk=0,lastOdd=NaN,open=null;
   const curve=[B0];
   const rows=list(B,editing).map(b=>{
     const isEd=editing&&editing.id===b.id, d=isEd?editing:b, odd=num(d.odd), Rb=R, balB=B0+acc;
-    const parc=Rb>0?Math.min(Rb,pr*Mref):0;
+    const parc=Rb>0?Math.min(Rb,pr*SL*mu):0;
     const sugg=odd>1?(Rb>0?up(parc/(odd-1)):S):NaN;
     const stake=d.stakeManual?num(d.stake):(isEd?sugg:num(b.stake));
     let res=null;
@@ -332,7 +333,7 @@ function compute(C=cfg,B=bets,editing=window.__ed){
     if(res!=null){
       inv+=stake;acc+=res;
       if(res>0){luc+=res;g++;stk=0}else if(res<0){pre-=res;r++;stk++;maxStk=Math.max(maxStk,stk)}else v++;
-      if(res<0){R+=-res*mu;Mref=R}else if(res>0){R=Math.max(0,R-res);if(R<0.01){R=0;Mref=0}}
+      if(res<0){SL+=-res;R+=-res*mu}else if(res>0){R=Math.max(0,R-res);if(R<0.01){R=0;SL=0}}
       const bal=B0+acc;curve.push(bal);peak=Math.max(peak,bal);
       if(peak-bal>maxDD){maxDD=peak-bal;maxDDp=peak?(peak-bal)/peak:0}
     }else{if(!(isEd&&!B[b.id]))pend++;if(!isNaN(stake))open={stake,odd,Rb}}
@@ -348,9 +349,9 @@ function compute(C=cfg,B=bets,editing=window.__ed){
   // quantos reds seguidos a banca aguenta a partir de agora
   const o=edRow&&edRow.odd>1?edRow.odd:open&&open.odd>1?open.odd:lastOdd>1?lastOdd:2;
   const oNote=edRow&&edRow.odd>1?'na odd da linha atual':open&&open.odd>1?'na odd da aposta aberta':lastOdd>1?'na última odd usada':'numa odd 2,00 (sem apostas)';
-  let rr=R,rf=Mref,bb=bal,n=0;
-  while(n<200){const st=rr>0?up(Math.min(rr,pr*rf)/(o-1)):S;if(!(st>0)||st>bb||!isFinite(st))break;bb-=st;rr+=st*mu;rf=rr;n++}
-  return {rows,R,Mref,mu,acc,bal,inv,luc,pre,g,r,v,pend,maxDD,maxDDp,curDD:peak-bal,maxStk,cur,curNote,overN,aguenta:n,oAg:o,oNote,curve};
+  let rr=R,sl=SL,bb=bal,n=0;
+  while(n<200){const st=rr>0?up(Math.min(rr,pr*sl*mu)/(o-1)):S;if(!(st>0)||st>bb||!isFinite(st))break;bb-=st;sl+=st;rr+=st*mu;n++}
+  return {rows,R,SL,mu,acc,bal,inv,luc,pre,g,r,v,pend,maxDD,maxDDp,curDD:peak-bal,maxStk,cur,curNote,overN,aguenta:n,oAg:o,oNote,curve};
 }
 
 /* ---------- painel ---------- */
@@ -360,7 +361,7 @@ function renderDash(c){
   $('dRes').textContent=(c.acc>0?'+':'')+fm(c.acc);$('dRes').className='big num '+sg(c.acc);
   $('dResS').textContent='Banca atual '+fm(c.bal)+' · ROI '+pc(c.inv?c.acc/c.inv:NaN);
   $('dStake').textContent=fm(c.cur);
-  $('dStakeS').textContent=(c.R>0?'Recuperando parcela de '+fm(Math.min(c.R,(isNaN(cfg.pct)?100:cfg.pct)/100*c.Mref))+' · falta '+fm(c.R)+' da meta · ':'Sem perdas a recuperar · ')+c.curNote;
+  $('dStakeS').textContent=(c.R>0?'Recuperando parcela de '+fm(Math.min(c.R,(isNaN(cfg.pct)?100:cfg.pct)/100*c.SL*c.mu))+' · falta '+fm(c.R)+' da meta · ':'Sem perdas a recuperar · ')+c.curNote;
   const set=c.g+c.r;
   $('tiles').innerHTML=[
     tile('Banca atual',fm(c.bal),'Inicial '+fm(cfg.banca)),
@@ -373,7 +374,7 @@ function renderDash(c){
     tile('Lucro somado',fm(c.luc),'soma dos greens','pos'),
     tile('Prejuízo somado',fm(c.pre),'soma dos reds','neg'),
     tile('Valor investido',fm(c.inv),'soma das stakes'),
-    tile('Valor a recuperar',fm(c.R/c.mu),'maior sequência: '+c.maxStk+' reds',c.R>0?'neg':''),
+    tile('Valor a recuperar',fm(c.R),'meta '+fm(c.SL*c.mu)+' · maior sequência: '+c.maxStk+' reds',c.R>0?'neg':''),
     tile('Fôlego da banca',c.aguenta+' reds','seguidos '+c.oNote+' ('+nf(c.oAg)+')',c.aguenta<6?'neg':'')
   ].join('');
   const ratio=isNaN(c.cur)?0:c.bal>0?c.cur/c.bal:1, w=$('warn');
@@ -381,7 +382,7 @@ function renderDash(c){
   else if(c.overN){w.style.display='block';w.textContent='Atenção: '+c.overN+' aposta(s) da planilha usaram stake maior que a banca disponível no momento (linhas em vermelho). O resultado acima não seria possível na prática.'}
   else if(ratio>=.1||c.aguenta<6){w.style.display='block';w.textContent='Atenção: a stake atual é '+pc(ratio)+' da banca e ela aguenta só '+c.aguenta+' reds seguidos nessa configuração. Considere reduzir a % de recuperação ou a stake inicial.'}
   else w.style.display='none';
-  ['oBanca','oRec','oStake','oMeta'].forEach((k,i)=>$(k).textContent=fm([c.bal,c.R/c.mu,c.cur,c.R][i]));
+  ['oBanca','oRec','oStake','oLoss','oMeta'].forEach((k,i)=>$(k).textContent=fm([c.bal,c.R,c.cur,c.SL,c.SL*c.mu][i]));
   lastCurve=c.curve;drawCurve();
 }
 let lastCurve=[];
