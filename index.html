@@ -145,11 +145,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="f"><label>Valor a recuperar</label><div class="ro num" id="oRec">—</div></div>
     <div class="f"><label for="cPct">% de recuperação</label><input id="cPct" inputmode="decimal"></div>
     <div class="f"><label for="cMult">% a ser recuperada</label><input id="cMult" inputmode="decimal"></div>
+    <div class="f"><label for="cCom">Comissão da casa (%)</label><input id="cCom" inputmode="decimal"></div>
     <div class="f"><label>Total de prejuízo</label><div class="ro num" id="oLoss">—</div></div>
     <div class="f"><label>Meta de recuperação</label><div class="ro num" id="oMeta">—</div></div>
     <div class="f"><label>Stake atual</label><div class="ro hl num" id="oStake">—</div></div>
   </div>
-  <p class="hint">Sem perdas, a stake é a <b>stake inicial</b>. <b>Total de prejuízo</b> = soma dos reds desde que a meta zerou pela última vez. <b>Meta de recuperação</b> = total de prejuízo × <b>% a ser recuperada</b> (ex.: R$10 × 150% = R$15). Cada green recupera uma parcela = meta × <b>% de recuperação</b> (100% = tudo no próximo green; 50% = em dois greens), limitada ao que falta; <b>valor a recuperar</b> é o que ainda falta da meta. A stake é a parcela ÷ (odd − 1), arredondada para cima no centavo. Quando o valor a recuperar zera, volta a stake inicial e o total de prejuízo recomeça do zero. A stake usa a odd da linha que você está preenchendo.</p>
+  <p class="hint">Sem perdas, a stake é a <b>stake inicial</b>. <b>Total de prejuízo</b> = soma dos reds desde que a meta zerou pela última vez. <b>Meta de recuperação</b> = total de prejuízo × <b>% a ser recuperada</b> (ex.: R$10 × 150% = R$15). Cada green recupera uma parcela = meta × <b>% de recuperação</b> (100% = tudo no próximo green; 50% = em dois greens), limitada ao que falta; <b>valor a recuperar</b> é o que ainda falta da meta. A stake é a parcela ÷ [(odd − 1) × (1 − comissão)], arredondada para cima no centavo, para que o green já descontada a <b>comissão da casa</b> cubra a parcela. Quando o valor a recuperar zera, volta a stake inicial e o total de prejuízo recomeça do zero. A stake usa a odd da linha que você está preenchendo.</p>
 </section>
 
 <style>
@@ -255,10 +256,11 @@ td.c{text-align:center;color:var(--mute)}
     <div class="f"><label for="kStake">Stake inicial (R$)</label><input id="kStake" inputmode="decimal"></div>
     <div class="f"><label for="kObj">Objetivo por jogo (%)</label><input id="kObj" inputmode="decimal"></div>
     <div class="f"><label for="kStop">Parar com lucro de (%)</label><input id="kStop" inputmode="decimal"></div>
+    <div class="f"><label for="kCom">Comissão da casa (%)</label><input id="kCom" inputmode="decimal"></div>
     <div class="f"><label>Lucro final previsto (5 ciclos)</label><div class="ro hl num" id="kPrev">—</div></div>
   </div>
   <div class="f" style="margin-top:10px"><label>Stake e objetivo de cada ciclo</label><div class="cstk" id="kStk"></div></div>
-  <p class="hint">Em cada jogo você entra com o saldo inteiro do ciclo. O ciclo fecha sozinho quando o saldo chega ao objetivo (stake + % de parada) e o próximo abre. As stakes dos ciclos são 1×, 1×, 1,5×, 2× e 3× a stake inicial, como na planilha. Ao fechar, saque o saldo menos a stake do próximo ciclo. Banca teórica = stake × (1 + objetivo)<sup>jogos</sup>; resíduo = lucro − objetivo sobre a banca teórica.</p>
+  <p class="hint">Em cada jogo você entra com o saldo inteiro do ciclo. O ciclo fecha sozinho quando o saldo chega ao objetivo (stake + % de parada) e o próximo abre. As stakes dos ciclos são 1×, 1×, 1,5×, 2× e 3× a stake inicial, como na planilha. Ao fechar, saque o saldo menos a stake do próximo ciclo. O lucro de cada green já vem descontado da <b>comissão da casa</b>. Banca teórica = stake × (1 + objetivo)<sup>jogos</sup>; resíduo = lucro − objetivo sobre a banca teórica.</p>
 </section>
 <section class="sheet wrap" aria-label="Tabelas dos ciclos">
   <div class="bar">
@@ -280,9 +282,12 @@ td.c{text-align:center;color:var(--mute)}
 {
 const $=id=>document.getElementById(id);
 const LS='banca_martingale_v2', LS1='banca_martingale_v1';
-const DEF={stake:10,banca:1000,pct:100,mult:100};
-const DEF2={stake:100,obj:5,stop:100,round:1};   // gestão de ciclos
+const DEF={stake:10,banca:1000,pct:100,mult:100,com:6};
+const DEF2={stake:100,obj:5,stop:100,round:1,com:6};   // gestão de ciclos
 const MULT=[1,1,1.5,2,3];
+const cfgCom=C=>{const v=num(C&&C.com);return isNaN(v)?0.06:Math.min(Math.max(v,0),99)/100};
+// comissão de cada aposta: a gravada nela; aposta nova usa a da configuração; aposta antiga sem registro = 0
+const betCom=(d,B,C)=>{const v=num(d.com);return !isNaN(v)?v/100:(B[d.id]?0:cfgCom(C))};
 const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const fm=v=>v==null||isNaN(v)?'—':brl.format(v);
 const pc=v=>isNaN(v)||!isFinite(v)?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
@@ -296,7 +301,7 @@ const ST={P:'Pendente',G:'Green',R:'Red',V:'Devolvida'};
 let strategies=[];    // [{id,name,ord}]
 let cfgs={}, betsBy={};   // por estratégia
 let curSid=null, cfg={...DEF}, bets={};   // estratégia aberta
-const getCfg=sid=>cfgs[sid]||(cfgs[sid]={...DEF});
+const getCfg=sid=>{const c=cfgs[sid]||(cfgs[sid]={...DEF});if(c.com==null)c.com=6;return c};
 const getBets=sid=>betsBy[sid]||(betsBy[sid]={});
 let editing=null;     // rascunho da linha em edição
 Object.defineProperty(window,'__ed',{get:()=>editing,configurable:true});
@@ -335,12 +340,13 @@ function compute(C=cfg,B=bets,editing=window.__ed){
   const rows=list(B,editing).map(b=>{
     const isEd=editing&&editing.id===b.id, d=isEd?editing:b, odd=num(d.odd), Rb=R, balB=B0+acc;
     const parc=Rb>0?Math.min(Rb,pr*SL*mu):0;
-    const sugg=odd>1?(Rb>0?up(parc/(odd-1)):S):NaN;
+    const cm=betCom(d,B,C),net=(odd-1)*(1-cm);   // lucro líquido por real apostado
+    const sugg=odd>1?(Rb>0?up(parc/net):S):NaN;
     const stake=d.stakeManual?num(d.stake):(isEd?sugg:num(b.stake));
     let res=null;
     if(d.st&&d.st!=='P'&&!isNaN(stake)){
       if(d.resManual&&!isNaN(num(d.res)))res=num(d.res);
-      else res=d.st==='G'?stake*(odd-1):d.st==='R'?-stake:0;
+      else res=d.st==='G'?stake*net:d.st==='R'?-stake:0;
       if(isNaN(res))res=null;
     }
     if(res!=null){
@@ -352,7 +358,7 @@ function compute(C=cfg,B=bets,editing=window.__ed){
     }else{if(!(isEd&&!B[b.id]))pend++;if(!isNaN(stake))open={stake,odd,Rb}}
     if(odd>1)lastOdd=odd;
     const over=!isNaN(stake)&&stake>balB;if(over)overN++;
-    return {b,d,isEd,odd,Rb,parc,sugg,stake,res,acc:res!=null?acc:null,over,balB};
+    return {b,d,isEd,odd,cm,Rb,parc,sugg,stake,res,acc:res!=null?acc:null,over,balB};
   });
   const bal=B0+acc, edRow=rows.find(x=>x.isEd&&(!x.d.st||x.d.st==='P'));
   let cur, curNote;
@@ -363,7 +369,8 @@ function compute(C=cfg,B=bets,editing=window.__ed){
   const o=edRow&&edRow.odd>1?edRow.odd:open&&open.odd>1?open.odd:lastOdd>1?lastOdd:2;
   const oNote=edRow&&edRow.odd>1?'na odd da linha atual':open&&open.odd>1?'na odd da aposta aberta':lastOdd>1?'na última odd usada':'numa odd 2,00 (sem apostas)';
   let rr=R,sl=SL,bb=bal,n=0;
-  while(n<200){const st=rr>0?up(Math.min(rr,pr*sl*mu)/(o-1)):S;if(!(st>0)||st>bb||!isFinite(st))break;bb-=st;sl+=st;rr+=st*mu;n++}
+  const oNet=(o-1)*(1-cfgCom(C));
+  while(n<200){const st=rr>0?up(Math.min(rr,pr*sl*mu)/oNet):S;if(!(st>0)||st>bb||!isFinite(st))break;bb-=st;sl+=st;rr+=st*mu;n++}
   return {rows,R,SL,mu,acc,bal,inv,luc,pre,g,r,v,pend,maxDD,maxDDp,curDD:peak-bal,maxStk,cur,curNote,overN,aguenta:n,oAg:o,oNote,curve};
 }
 
@@ -470,7 +477,7 @@ function saveEdit(){
   const c=compute(),x=c.rows.find(r=>r.isEd);if(!x)return;
   if(!(x.odd>1)){flashMsg('Informe uma odd maior que 1.');document.querySelector('tr.ed [data-f="odd"]')?.focus();return}
   if(isNaN(x.stake)||x.stake<=0){flashMsg('Stake inválida.');return}
-  const b={...editing,stake:Math.round(x.stake*100)/100,odd:x.odd,saved:true};
+  const b={...editing,stake:Math.round(x.stake*100)/100,odd:x.odd,com:Math.round(x.cm*10000)/100,saved:true};
   if(!b.resManual)b.res='';
   bets[b.id]=b;editing=null;delArm=null;write(b.id,b);render();
 }
@@ -497,7 +504,7 @@ $('rows').addEventListener('input',e=>{
 });
 $('rows').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();saveEdit()}if(e.key==='Escape'&&editing){editing=null;render()}});
 
-const CF=[['cStake','stake'],['cBanca','banca'],['cPct','pct'],['cMult','mult']];
+const CF=[['cStake','stake'],['cBanca','banca'],['cPct','pct'],['cMult','mult'],['cCom','com']];
 function fillCfg(){CF.forEach(([i,k])=>{if(document.activeElement!==$(i))$(i).value=nf(cfg[k])})}
 CF.forEach(([i,k])=>$(i).addEventListener('input',()=>{const v=num($(i).value);if(!isNaN(v)&&v>=0){cfg[k]=v;saveCfg();live()}}));
 
@@ -543,17 +550,17 @@ function cicCompute(C,B,ed){
     all.filter(b=>(b.round||1)===round&&b.cyc===k&&(b.att||1)<a).forEach(b=>{const l=num(b.lucro);if(!isNaN(l)&&b.st!=='P'){roundLuc+=l}});
     let bal=stake,sbal=stake;
     const out=rows.map((b,i)=>{
-      const isEd=ed&&ed.id===b.id,d=isEd?ed:b,odd=num(d.odd),saved=!!B[b.id];
+      const isEd=ed&&ed.id===b.id,d=isEd?ed:b,odd=num(d.odd),saved=!!B[b.id],cm=betCom(d,B,C);
       const autoE=bal;const entry=d.entryManual?num(d.entry):(isEd?autoE:num(b.entry));
       const bt=stake*Math.pow(1+o,i),obj=entry*o,objt=bt*o;
       let lucro=null;
       if(d.st&&d.st!=='P'&&!isNaN(entry)){
         if(d.resManual&&!isNaN(num(d.res)))lucro=num(d.res);
-        else lucro=d.st==='G'?entry*(odd-1):d.st==='R'?-entry:0;
+        else lucro=d.st==='G'?entry*(odd-1)*(1-cm):d.st==='R'?-entry:0;
         if(isNaN(lucro))lucro=null;
       }
       if(lucro!=null){bal+=lucro;if(saved)sbal+=lucro;roundLuc+=lucro;resTot+=lucro-objt}
-      return {b,d,i,isEd,saved,odd,autoE,entry,bt,obj,objt,lucro,roi:lucro!=null&&entry?lucro/entry:null,resid:lucro!=null?lucro-objt:null,bal:lucro!=null?bal:null};
+      return {b,d,i,isEd,saved,odd,cm,autoE,entry,bt,obj,objt,lucro,roi:lucro!=null&&entry?lucro/entry:null,resid:lucro!=null?lucro-objt:null,bal:lucro!=null?bal:null};
     });
     const done=sbal>=target-1e-9, brk=!done&&rows.some(x=>x.saved)&&sbal<=0.005;
     let state;
@@ -656,7 +663,7 @@ function cSave(){
   const k=cicCompute(cfg,bets,cEd);let x=null,cy=null;k.cycles.forEach(c=>c.rows.forEach(r=>{if(r.isEd){x=r;cy=c}}));if(!x)return;
   if(!(x.odd>1)&&!x.d.resManual){cFlash('Informe uma odd maior que 1.');document.querySelector('#vCic tr.ed [data-g="odd"]')?.focus();return}
   if(isNaN(x.entry)||x.entry<=0){cFlash('Valor de entrada inválido.');return}
-  const b={...cEd,entry:Math.round(x.entry*100)/100,odd:isNaN(x.odd)?'':x.odd,lucro:x.lucro==null?'':Math.round(x.lucro*100)/100,saved:true};
+  const b={...cEd,com:Math.round(x.cm*10000)/100,entry:Math.round(x.entry*100)/100,odd:isNaN(x.odd)?'':x.odd,lucro:x.lucro==null?'':Math.round(x.lucro*100)/100,saved:true};
   if(!b.resManual)b.res='';
   const wasOpen=cy.state;bets[b.id]=b;cEd=null;cDel=null;write(b.id,b);
   const after=cicCompute(cfg,bets,null).cycles[cy.k-1];
@@ -686,7 +693,7 @@ $('kReset').addEventListener('click',()=>{
   if(!resetArm){resetArm=true;$('kReset').textContent='Confirmar reset dos ciclos';setTimeout(()=>{if(resetArm){resetArm=false;$('kReset').textContent='Resetar ciclos'}},6000);return}
   resetArm=false;cfg.round=(cfg.round||1)+1;cfg.att={};cOpen={};cEd=null;saveCfg();cRender();cFlash('Ciclos resetados. Rodada '+cfg.round+' começou no ciclo 1 (o histórico continua guardado).');
 });
-const KF=[['kStake','stake'],['kObj','obj'],['kStop','stop']];
+const KF=[['kStake','stake'],['kObj','obj'],['kStop','stop'],['kCom','com']];
 function fillK(){KF.forEach(([i,k])=>{if(document.activeElement!==$(i))$(i).value=nf(cfg[k])})}
 KF.forEach(([i,k])=>$(i).addEventListener('input',()=>{const v=num($(i).value);if(!isNaN(v)&&v>=0){cfg[k]=v;saveCfg();if(cEd)cLive();else cRender()}}));
 $('kCsv').addEventListener('click',()=>{
