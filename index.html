@@ -84,6 +84,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <label><input type="radio" name="tp" value="cic"><span>Gestão de ciclos</span></label>
     </div>
     <input id="nName" placeholder="Nome da estratégia, ex: Over 1,5 HT" aria-label="Nome da nova estratégia" maxlength="60"><button class="pri" type="submit">+ Criar estratégia</button></form>
+  <style>
+  .pendq{margin-bottom:22px}
+  .pendq h3{font:600 18px/1.2 "Space Grotesk",sans-serif;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .pendq td.sn a{font-weight:700;color:var(--co);text-decoration:none}
+  .pendq td.sn small{display:block;font-size:12px;color:var(--mute);white-space:nowrap}
+  </style>
+  <div class="pendq" id="pendq" hidden>
+    <h3><span class="pdot" aria-hidden="true"></span>Apostas pendentes</h3>
+    <div class="scroll"><table><thead><tr><th>Estratégia</th><th>Data</th><th>Jogo</th><th>Mercado</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead><tbody id="pendRows"></tbody></table></div>
+  </div>
   <div class="cards" id="cards"></div>
   <style>
   .gbox{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--pale);max-width:760px}
@@ -720,7 +730,36 @@ const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-
 let renaming=null, delSArm=null;
 function cardAct(st){const id=esc(st.id);return '<div class="ac">'+(renaming===st.id?'<button class="pri" data-s="okren" data-id="'+id+'">Salvar nome</button><button data-s="noren">Cancelar</button>':
   '<a href="#s-'+id+'">Abrir</a><button data-s="ren" data-id="'+id+'">Renomear</button><button class="del" data-s="del" data-id="'+id+'">'+(delSArm===st.id?'Confirmar exclusão':'Excluir')+'</button>')+'</div>'}
-function renderHome(){
+function renderPend(){
+  const rows=[];
+  for(const st of strategies){const B=getBets(st.id);
+    for(const b of Object.values(B))if(!b.st||b.st==='P'){
+      if(st.type==='cic'){const C=getCfg(st.id);if((b.round||1)!==(C.round||1)||(b.att||1)!==((C.att||{})[b.cyc]||1))continue}
+      rows.push({st,b})}}
+  rows.sort((x,y)=>x.b.ord-y.b.ord);
+  $('pendq').hidden=!rows.length;
+  $('pendRows').innerHTML=rows.map(({st,b})=>{
+    const sid=esc(st.id),id=esc(b.id),cic=st.type==='cic',stake=num(cic?b.entry:b.stake);
+    return '<tr><td class="sn w" data-l="Estratégia"><a href="#s-'+sid+'">'+esc(st.name)+'</a><small>'+(cic?'Gestão de ciclos · ciclo '+esc(b.cyc):'Martingale')+'</small></td>'+
+      '<td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td>'+
+      '<td class="n" data-l="Odd">'+esc(nf(num(b.odd)))+'</td><td class="n" data-l="Stake">'+fm(stake)+'</td>'+
+      '<td data-l="Green/Red"><span class="st P">Pendente</span></td><td class="n" data-l="Resultado">—</td><td class="n" data-l="Acumulado">—</td>'+
+      '<td class="act"><button class="qg" data-q="G" data-sid="'+sid+'" data-id="'+id+'">Green</button><button class="qr" data-q="R" data-sid="'+sid+'" data-id="'+id+'">Red</button><button data-q="edit" data-sid="'+sid+'" data-id="'+id+'">Editar</button></td></tr>';
+  }).join('');
+}
+function inStrategy(sid,fn){ // executa uma ação na estratégia sid sem abrir a tela dela
+  const keep={curSid,cfg,bets,editing,cEd};
+  curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;cEd=null;
+  try{fn()}finally{curSid=keep.curSid;cfg=keep.cfg;bets=keep.bets;editing=keep.editing;cEd=keep.cEd}
+}
+let pendingEdit=null;
+$('pendRows').addEventListener('click',e=>{
+  const bt=e.target.closest('button');if(!bt)return;const a=bt.dataset.q,sid=bt.dataset.sid,id=bt.dataset.id;
+  const st=strategies.find(x=>x.id===sid);if(!st||!getBets(sid)[id])return;
+  if(a==='G'||a==='R'){inStrategy(sid,()=>st.type==='cic'?cSettle(id,a):settle(id,a));renderHome()}
+  else if(a==='edit'){pendingEdit={sid,id};location.hash='s-'+sid}
+});
+function renderHome(){renderPend();
   const L=[...strategies].sort((a,b)=>a.ord-b.ord);
   let tRes=0,tBal=0,tN=0;
   $('cards').innerHTML=L.length?L.map(st=>{
@@ -744,11 +783,15 @@ function route(){
   if(st&&st.type==='cic'){
     if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;cEd=null;cDel=null;resetArm=false}
     $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Gestão de 5 ciclos';$('hSub').hidden=false;
-    document.title=st.name+' · Gestão de Banca';fillK();cRender();
+    document.title=st.name+' · Gestão de Banca';fillK();
+    if(pendingEdit&&pendingEdit.sid===sid&&bets[pendingEdit.id]){cEd={...bets[pendingEdit.id]};cOpen[cEd.cyc]=true}pendingEdit=null;cRender();
+    if(cEd)setTimeout(()=>{const r=document.querySelector('#vCic tr.ed');if(r){r.scrollIntoView({block:'center'});r.querySelector('[data-g="odd"]')?.focus()}},50);
   }else if(st){
     if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;delArm=null}
     $('vHome').hidden=true;$('vCic').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Martingale com recuperação parcial';$('hSub').hidden=false;
-    document.title=st.name+' · Gestão de Banca';fillCfg();render();
+    document.title=st.name+' · Gestão de Banca';fillCfg();
+    if(pendingEdit&&pendingEdit.sid===sid&&bets[pendingEdit.id])editing={...bets[pendingEdit.id]};pendingEdit=null;render();
+    if(editing)setTimeout(()=>{const r=document.querySelector('#vStrat tr.ed');if(r){r.scrollIntoView({block:'center'});r.querySelector('[data-f="odd"]')?.focus()}},50);
   }else{
     if(editing&&curSid){editing=null}
     curSid=null;cEd=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('vCic').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='';$('hSub').hidden=true;
