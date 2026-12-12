@@ -150,7 +150,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="f"><label>Meta de recuperação</label><div class="ro num" id="oMeta">—</div></div>
     <div class="f"><label>Stake atual</label><div class="ro hl num" id="oStake">—</div></div>
   </div>
-  <p class="hint">Sem perdas, a stake é a <b>stake inicial</b>. <b>Total de prejuízo</b> = soma dos reds desde que a meta zerou pela última vez. <b>Meta de recuperação</b> = total de prejuízo × <b>% a ser recuperada</b> (ex.: R$10 × 150% = R$15). Cada green recupera uma parcela = meta × <b>% de recuperação</b> (100% = tudo no próximo green; 50% = em dois greens), limitada ao que falta; <b>valor a recuperar</b> é o que ainda falta da meta. A stake é a parcela ÷ [(odd − 1) × (1 − comissão)], arredondada para cima no centavo, para que o green já descontada a <b>comissão da casa</b> cubra a parcela. Quando o valor a recuperar zera, volta a stake inicial e o total de prejuízo recomeça do zero. A stake usa a odd da linha que você está preenchendo.</p>
+  <p class="hint">Sem perdas, a stake é a <b>stake inicial</b>. <b>Total de prejuízo</b> = soma dos reds desde que a meta zerou pela última vez. <b>Meta de recuperação</b> = total de prejuízo × <b>% a ser recuperada</b> (ex.: R$10 × 150% = R$15). Cada green recupera uma parcela = meta × <b>% de recuperação</b> (100% = tudo no próximo green; 50% = em dois greens), limitada ao que falta; <b>valor a recuperar</b> é o que ainda falta da meta. A stake é a parcela ÷ [(odd − 1) × (1 − comissão)], arredondada para cima no centavo, para que o green já descontada a <b>comissão da casa</b> cubra a parcela. A stake calculada nunca fica abaixo da <b>stake inicial</b>: se a conta der menos, usa a stake inicial (e o green recupera mais que a parcela). Quando o valor a recuperar zera, volta a stake inicial e o total de prejuízo recomeça do zero. A stake usa a odd da linha que você está preenchendo.</p>
 </section>
 
 <style>
@@ -341,7 +341,7 @@ function compute(C=cfg,B=bets,editing=window.__ed){
     const isEd=editing&&editing.id===b.id, d=isEd?editing:b, odd=num(d.odd), Rb=R, balB=B0+acc;
     const parc=Rb>0?Math.min(Rb,pr*SL*mu):0;
     const cm=betCom(d,B,C),net=(odd-1)*(1-cm);   // lucro líquido por real apostado
-    const sugg=odd>1?(Rb>0?up(parc/net):S):NaN;
+    const sugg=odd>1?(Rb>0?Math.max(S,up(parc/net)):S):NaN;   // nunca abaixo da stake inicial
     const stake=d.stakeManual?num(d.stake):(isEd?sugg:num(b.stake));
     let res=null;
     if(d.st&&d.st!=='P'&&!isNaN(stake)){
@@ -370,7 +370,7 @@ function compute(C=cfg,B=bets,editing=window.__ed){
   const oNote=edRow&&edRow.odd>1?'na odd da linha atual':open&&open.odd>1?'na odd da aposta aberta':lastOdd>1?'na última odd usada':'numa odd 2,00 (sem apostas)';
   let rr=R,sl=SL,bb=bal,n=0;
   const oNet=(o-1)*(1-cfgCom(C));
-  while(n<200){const st=rr>0?up(Math.min(rr,pr*sl*mu)/oNet):S;if(!(st>0)||st>bb||!isFinite(st))break;bb-=st;sl+=st;rr+=st*mu;n++}
+  while(n<200){const st=rr>0?Math.max(S,up(Math.min(rr,pr*sl*mu)/oNet)):S;if(!(st>0)||st>bb||!isFinite(st))break;bb-=st;sl+=st;rr+=st*mu;n++}
   return {rows,R,SL,mu,acc,bal,inv,luc,pre,g,r,v,pend,maxDD,maxDDp,curDD:peak-bal,maxStk,cur,curNote,overN,aguenta:n,oAg:o,oNote,curve};
 }
 
