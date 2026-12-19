@@ -96,7 +96,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </style>
   <div class="pendq" id="pendq" hidden>
     <h3><span class="pdot" aria-hidden="true"></span>Apostas pendentes</h3>
-    <div class="scroll"><table><thead><tr><th>Estratégia</th><th>Data</th><th>Jogo</th><th>Mercado</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead><tbody id="pendRows"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Estratégia</th><th>Data</th><th>Jogo</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead><tbody id="pendRows"></tbody></table></div>
     <div class="cfoot qfoot"><button class="pri" id="qAdd" type="button">+ Adicionar jogo</button><span class="er" id="qMsg"></span></div>
   </div>
   <div class="cards" id="cards"></div>
@@ -216,7 +216,7 @@ td input::placeholder{color:var(--co);font-weight:700;opacity:1}
   </div>
   <div class="scroll">
     <table>
-      <thead><tr><th>Data</th><th>Jogo</th><th>Mercado</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead>
+      <thead><tr><th>Data</th><th>Jogo</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -437,13 +437,13 @@ function drawCurve(){
 const curveRO=new ResizeObserver(drawCurve);curveRO.observe(svg);
 
 /* ---------- planilha ---------- */
-const TXT=[['date','Data'],['jogo','Jogo'],['merc','Mercado']];
+const TXT=[['date','Data'],['jogo','Jogo']];
 function rowHtml(x,c){
   const b=x.d,id=esc(b.id),edAfter=editing&&!x.isEd&&x.b.ord>editing.ord;
   const resTxt=x.res==null?'—':(x.res>0?'+':'')+fm(x.res), rc=x.res>0?'pos':x.res<0?'neg':'';
   if(!x.isEd){
     const acts=(b.st==='P'?'<button class="qg" data-a="G" data-id="'+id+'">Green</button><button class="qr" data-a="R" data-id="'+id+'">Red</button>':'')+'<button data-a="edit" data-id="'+id+'">Editar</button>';
-    return '<tr'+(x.over?' class="over"':'')+'><td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td>'+
+    return '<tr'+(x.over?' class="over"':'')+'><td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td>'+
       '<td class="n" data-l="Odd">'+esc(nf(x.odd))+'</td><td class="n" data-l="Stake">'+fm(x.stake)+(x.over?'<span class="tag neg">maior que a banca</span>':'')+'</td>'+
       '<td data-l="Green/Red"><span class="st '+esc(b.st||'P')+'">'+ST[b.st||'P']+'</span></td>'+
       '<td class="n '+rc+'" data-l="Resultado" data-k="res-'+id+'">'+resTxt+'</td><td class="n'+(edAfter?' dep':'')+'" data-l="Acumulado" data-k="acc-'+id+'">'+(x.acc==null?'—':fm(x.acc))+'</td>'+
@@ -462,7 +462,7 @@ function rowHtml(x,c){
 }
 function render(){
   const c=compute();renderDash(c);
-  $('rows').innerHTML=c.rows.length?c.rows.map(x=>rowHtml(x,c)).join(''):'<tr><td colspan="9" class="empty w">Nenhuma aposta ainda. Confira as configurações acima e toque em <b>+ Nova aposta</b>.</td></tr>';
+  $('rows').innerHTML=c.rows.length?c.rows.map(x=>rowHtml(x,c)).join(''):'<tr><td colspan="8" class="empty w">Nenhuma aposta ainda. Confira as configurações acima e toque em <b>+ Nova aposta</b>.</td></tr>';
   $('bNew').disabled=!!editing;
 }
 // atualização em tempo real sem redesenhar os campos (mantém o foco)
@@ -532,7 +532,7 @@ async function give(name,data,mime){
 }
 $('bCsv').addEventListener('click',()=>{
   const c=compute(),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',d=v=>isNaN(v)||v==null?'':String(Math.round(v*100)/100).replace('.',',');
-  const lines=['Data;Jogo;Mercado;Odd;Stake;Green/Red;Resultado;Acumulado'].concat(c.rows.filter(x=>!x.isEd||bets[x.d.id]).map(x=>[q(brDate(x.d.date)),q(x.d.jogo),q(x.d.merc),d(x.odd),d(x.stake),q(ST[x.d.st||'P']),d(x.res),d(x.acc)].join(';')));
+  const lines=['Data;Jogo;Odd;Stake;Green/Red;Resultado;Acumulado'].concat(c.rows.filter(x=>!x.isEd||bets[x.d.id]).map(x=>[q(brDate(x.d.date)),q(x.d.jogo),d(x.odd),d(x.stake),q(ST[x.d.st||'P']),d(x.res),d(x.acc)].join(';')));
   give('apostas-'+slug(curName())+'-'+today()+'.csv','﻿'+lines.join('\n'),'text/csv');
 });
 $('bJson').addEventListener('click',()=>give('backup-'+slug(curName())+'-'+today()+'.json',JSON.stringify({cfg,bets:Object.values(bets)},null,1),'application/json'));
@@ -623,21 +623,21 @@ function cDash(k){
   $('kRound').textContent='Ciclos · rodada '+k.round;
   $('kReset').textContent=resetArm?'Confirmar reset dos ciclos':'Resetar ciclos';
 }
-const CH=['Nº','Data','Jogo','Mercado','Odd','Entrar com','Green/Red','Lucro','ROI','Banca teórica','Objetivo','Obj. s/ b. teórica','Resíduo',''];
+const CH=['Nº','Data','Jogo','Odd','Entrar com','Green/Red','Lucro','ROI','Banca teórica','Objetivo','Obj. s/ b. teórica','Resíduo',''];
 function cRow(x,c){
   const b=x.d,id=esc(b.id),L=CH,sg=v=>v>0?'pos':v<0?'neg':'';
   const comp=(k,v,f,cls)=>'<td class="n '+(cls||'')+'" data-l="'+L[k]+'" data-k="'+f+'-'+id+'">'+v+'</td>';
-  const tail=comp(8,x.roi==null?'—':pc(x.roi),'roi',sg(x.roi))+comp(9,fm(x.bt),'bt')+comp(10,fm(x.obj),'obj')+comp(11,fm(x.objt),'objt')+comp(12,x.resid==null?'—':fm(x.resid),'rsd',sg(x.resid));
+  const tail=comp(7,x.roi==null?'—':pc(x.roi),'roi',sg(x.roi))+comp(8,fm(x.bt),'bt')+comp(9,fm(x.obj),'obj')+comp(10,fm(x.objt),'objt')+comp(11,x.resid==null?'—':fm(x.resid),'rsd',sg(x.resid));
   if(!x.isEd){
     const can=c.state==='active'||c.state==='broken'||cOpen[c.k];
     const acts=can?((b.st==='P'?'<button class="qg" data-c="G" data-id="'+id+'">Green</button><button class="qr" data-c="R" data-id="'+id+'">Red</button>':'')+'<button data-c="edit" data-id="'+id+'">Editar</button>'):'';
-    return '<tr><td class="c" data-l="Nº">'+(x.i+1)+'</td><td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td><td class="n" data-l="Odd">'+esc(nf(x.odd))+'</td>'+
-      '<td class="n" data-l="Entrar com">'+fm(x.entry)+'</td><td data-l="Green/Red"><span class="st '+esc(b.st||'P')+'">'+ST[b.st||'P']+'</span></td>'+comp(7,x.lucro==null?'—':(x.lucro>0?'+':'')+fm(x.lucro),'luc',sg(x.lucro))+tail+'<td class="act">'+acts+'</td></tr>';
+    return '<tr><td class="c" data-l="Nº">'+(x.i+1)+'</td><td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td class="n" data-l="Odd">'+esc(nf(x.odd))+'</td>'+
+      '<td class="n" data-l="Entrar com">'+fm(x.entry)+'</td><td data-l="Green/Red"><span class="st '+esc(b.st||'P')+'">'+ST[b.st||'P']+'</span></td>'+comp(6,x.lucro==null?'—':(x.lucro>0?'+':'')+fm(x.lucro),'luc',sg(x.lucro))+tail+'<td class="act">'+acts+'</td></tr>';
   }
   const v=k=>{const t=b[k];return esc(typeof t==='number'?nf(t):t??'')};
   const opts=Object.keys(ST).map(k=>'<option value="'+k+'"'+((b.st||'P')===k?' selected':'')+'>'+ST[k]+'</option>').join('');
   const del=bets[b.id]?'<button class="del" data-c="del">'+(cDel===b.id?'Confirmar exclusão':'Excluir')+'</button>':'';
-  return '<tr class="ed"><td class="c" data-l="Nº">'+(x.i+1)+'</td><td data-l="Data"><input data-g="date" type="date" value="'+v('date')+'" aria-label="Data"></td><td class="w" data-l="Jogo"><input data-g="jogo" value="'+v('jogo')+'" aria-label="Jogo"></td><td data-l="Mercado"><input data-g="merc" value="'+v('merc')+'" aria-label="Mercado"></td>'+
+  return '<tr class="ed"><td class="c" data-l="Nº">'+(x.i+1)+'</td><td data-l="Data"><input data-g="date" type="date" value="'+v('date')+'" aria-label="Data"></td><td class="w" data-l="Jogo"><input data-g="jogo" value="'+v('jogo')+'" aria-label="Jogo"></td>'+
     '<td class="n" data-l="Odd"><input class="nn" data-g="odd" inputmode="decimal" value="'+v('odd')+'" placeholder="ex: 1,30" aria-label="Odd"></td>'+
     '<td class="n" data-l="Entrar com"><input class="nn" data-g="entry" inputmode="decimal" value="'+(b.entryManual?v('entry'):'')+'" placeholder="'+esc(nf(x.autoE))+'" data-k="ent-'+id+'" aria-label="Entrar com"><span class="tag">'+(b.entryManual?'manual · saldo '+fm(x.autoE):'automático · saldo do ciclo')+'</span></td>'+
     '<td data-l="Green/Red"><select data-g="st" aria-label="Green/Red">'+opts+'</select></td>'+
@@ -654,8 +654,8 @@ function cRender(){
     if(c.state==='locked')return '<div class="cyc">'+hd+'</div>';
     let body='';
     if(open){
-      body='<div class="scroll"><table><thead><tr>'+CH.map((h,i)=>'<th'+(i>=4&&i<=12&&i!==6?' class="n"':'')+'>'+h+'</th>').join('')+'</tr></thead><tbody>'+
-        (c.rows.length?c.rows.map(x=>cRow(x,c)).join(''):'<tr><td colspan="14" class="empty w">Nenhuma entrada neste ciclo. Toque em <b>+ Adicionar linha</b>.</td></tr>')+'</tbody></table></div>';
+      body='<div class="scroll"><table><thead><tr>'+CH.map((h,i)=>'<th'+(i>=3&&i<=11&&i!==5?' class="n"':'')+'>'+h+'</th>').join('')+'</tr></thead><tbody>'+
+        (c.rows.length?c.rows.map(x=>cRow(x,c)).join(''):'<tr><td colspan="13" class="empty w">Nenhuma entrada neste ciclo. Toque em <b>+ Adicionar linha</b>.</td></tr>')+'</tbody></table></div>';
       if(c.state==='active')body+='<div class="cfoot"><button class="pri" data-c="add" data-k="'+c.k+'"'+(cEd?' disabled':'')+'>+ Adicionar linha</button><span>Próxima entrada: <b>'+fm(c.bal)+'</b> · faltam '+fm(Math.max(0,c.target-c.bal))+'</span></div>';
     }
     if(c.state==='done')body+='<div class="cmsg ok">Ciclo concluído com saldo '+fm(c.sbal)+'. '+(c.k<5?'Sacar <b>'+fm(c.sacar)+'</b>; '+fm(c.next)+' viram a stake do ciclo '+(c.k+1)+'.':'Sacar <b>'+fm(c.sacar)+'</b>.')+'</div>';
@@ -713,8 +713,8 @@ function fillK(){KF.forEach(([i,k])=>{if(document.activeElement!==$(i))$(i).valu
 KF.forEach(([i,k])=>$(i).addEventListener('input',()=>{const v=num($(i).value);if(!isNaN(v)&&v>=0){cfg[k]=v;saveCfg();if(cEd)cLive();else cRender()}}));
 $('kCsv').addEventListener('click',()=>{
   const k=cicCompute(cfg,bets,null),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"',d=v=>v==null||isNaN(v)?'':String(Math.round(v*100)/100).replace('.',',');
-  const lines=['Rodada;Ciclo;Tentativa;Nº;Data;Jogo;Mercado;Odd;Entrar com;Green/Red;Lucro;ROI;Banca teórica;Objetivo;Obj. s/ b. teórica;Resíduo'];
-  k.cycles.forEach(c=>c.rows.forEach(x=>lines.push([k.round,c.k,c.a,x.i+1,q(brDate(x.d.date)),q(x.d.jogo),q(x.d.merc),d(x.odd),d(x.entry),q(ST[x.d.st||'P']),d(x.lucro),d(x.roi==null?NaN:x.roi*100),d(x.bt),d(x.obj),d(x.objt),d(x.resid)].join(';'))));
+  const lines=['Rodada;Ciclo;Tentativa;Nº;Data;Jogo;Odd;Entrar com;Green/Red;Lucro;ROI;Banca teórica;Objetivo;Obj. s/ b. teórica;Resíduo'];
+  k.cycles.forEach(c=>c.rows.forEach(x=>lines.push([k.round,c.k,c.a,x.i+1,q(brDate(x.d.date)),q(x.d.jogo),d(x.odd),d(x.entry),q(ST[x.d.st||'P']),d(x.lucro),d(x.roi==null?NaN:x.roi*100),d(x.bt),d(x.obj),d(x.objt),d(x.resid)].join(';'))));
   give('ciclos-'+slug(curName())+'-'+today()+'.csv','﻿'+lines.join('\n'),'text/csv');
 });
 $('kJson').addEventListener('click',()=>give('backup-'+slug(curName())+'-'+today()+'.json',JSON.stringify({type:'cic',cfg,bets:Object.values(bets)},null,1),'application/json'));
@@ -771,7 +771,6 @@ function qRowHtml(){
   return '<tr class="ed" id="qRow"><td class="sn w" data-l="Estratégia"><select data-qq="sid" aria-label="Estratégia">'+opts+'</select></td>'+
     '<td data-l="Data"><input data-qq="date" type="date" value="'+v('date')+'" aria-label="Data"></td>'+
     '<td class="w" data-l="Jogo"><input data-qq="jogo" value="'+v('jogo')+'" aria-label="Jogo"></td>'+
-    '<td data-l="Mercado"><input data-qq="merc" value="'+v('merc')+'" aria-label="Mercado"></td>'+
     '<td class="n" data-l="Odd"><input class="nn" data-qq="odd" inputmode="decimal" value="'+v('odd')+'" placeholder="ex: 1,80" aria-label="Odd"></td>'+
     '<td class="n" data-l="Stake"><input class="nn" data-qq="stake" inputmode="decimal" value="'+(qd.stakeManual?v('stake'):'')+'" placeholder="'+esc(isNaN(q.sugg)?'informe a odd':nf(q.sugg))+'" aria-label="Stake" id="qStake"><span class="tag" id="qTag">'+esc(q.err||(qd.stakeManual?'manual · sugerida '+fm(q.sugg):q.tag))+'</span></td>'+
     '<td data-l="Green/Red"><select data-qq="st" aria-label="Green/Red">'+sts+'</select></td>'+
@@ -817,10 +816,10 @@ function renderPend(force){
       rows.push({st,b})}}
   rows.sort((x,y)=>x.b.ord-y.b.ord);
   $('pendq').hidden=!strategies.length;$('qAdd').disabled=!!qd;
-  $('pendRows').innerHTML=(!rows.length&&!qd?'<tr><td colspan="10" class="empty w">Nenhuma aposta pendente. Toque em <b>+ Adicionar jogo</b> para lançar um jogo em qualquer estratégia.</td></tr>':'')+rows.map(({st,b})=>{
+  $('pendRows').innerHTML=(!rows.length&&!qd?'<tr><td colspan="9" class="empty w">Nenhuma aposta pendente. Toque em <b>+ Adicionar jogo</b> para lançar um jogo em qualquer estratégia.</td></tr>':'')+rows.map(({st,b})=>{
     const sid=esc(st.id),id=esc(b.id),cic=st.type==='cic',stake=num(cic?b.entry:b.stake);
     return '<tr><td class="sn w" data-l="Estratégia"><a href="#s-'+sid+'">'+esc(st.name)+'</a><small>'+(cic?'Gestão de ciclos · ciclo '+esc(b.cyc):'Martingale')+'</small></td>'+
-      '<td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td><td data-l="Mercado">'+esc(b.merc)+'</td>'+
+      '<td data-l="Data">'+esc(brDate(b.date))+'</td><td class="w" data-l="Jogo">'+esc(b.jogo)+'</td>'+
       '<td class="n" data-l="Odd">'+esc(nf(num(b.odd)))+'</td><td class="n" data-l="Stake">'+fm(stake)+'</td>'+
       '<td data-l="Green/Red"><span class="st P">Pendente</span></td><td class="n" data-l="Resultado">—</td><td class="n" data-l="Acumulado">—</td>'+
       '<td class="act"><button class="qg" data-q="G" data-sid="'+sid+'" data-id="'+id+'">Green</button><button class="qr" data-q="R" data-sid="'+sid+'" data-id="'+id+'">Red</button><button data-q="edit" data-sid="'+sid+'" data-id="'+id+'">Editar</button></td></tr>';
