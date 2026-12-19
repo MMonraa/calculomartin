@@ -1,8 +1,9 @@
 # Calculo Martin
 
-Gestão de banca para várias estratégias, cada uma com configuração e planilha próprias, abertas a partir da tela inicial. Dois tipos:
+Gestão de banca para várias estratégias, cada uma com configuração e planilha próprias, abertas a partir da tela inicial. Três tipos:
 
 - **Martingale** com recuperação parcial configurável.
+- **Alavancagem**: Martingale com a stake inicial calculada como % da banca atual.
 - **Gestão de 5 ciclos**: entrada com o saldo do ciclo, fechamento automático ao atingir o objetivo, stakes 1×, 1×, 1,5×, 2× e 3×.
 
 Acesse: https://mmonraa.github.io/calculomartin
