@@ -204,6 +204,8 @@ td input::placeholder{color:var(--co);font-weight:700;opacity:1}
 .act button{min-height:38px;padding:0 10px;font-size:14px;margin-left:4px}
 .qg{color:var(--g)}.qr{color:var(--r)}.del{color:var(--r)}
 .empty{padding:40px 16px;text-align:center;color:var(--mute)}
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:12px;font-size:14px;color:var(--mute)}
+.pager button{min-height:40px;font-size:14px}.pager b{color:var(--ink)}
 .io{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
 .io button{font-size:14px;min-height:40px}
 .msg{font-size:14px}
@@ -231,6 +233,7 @@ td input::placeholder{color:var(--co);font-weight:700;opacity:1}
       <tbody id="rows"></tbody>
     </table>
   </div>
+  <div class="pager" id="mPager" hidden></div>
   <div class="io">
     <span>Backup:</span>
     <button id="bCsv">Exportar CSV</button>
@@ -479,9 +482,16 @@ function rowHtml(x,c){
     '<td class="n dep" data-l="Acumulado" data-k="acc-'+id+'">'+(x.acc==null?'—':fm(x.acc))+'</td>'+
     '<td class="act">'+del+'<button data-a="cancel">Cancelar</button><button class="pri" data-a="save">Salvar</button></td></tr>';
 }
+const PER=50;let mPage=1;   // lista: mais recentes primeiro, 50 por página
 function render(){
   const c=compute();renderDash(c);
-  $('rows').innerHTML=c.rows.length?c.rows.map(x=>rowHtml(x,c)).join(''):'<tr><td colspan="8" class="empty w">Nenhuma aposta ainda. Confira as configurações acima e toque em <b>+ Nova aposta</b>.</td></tr>';
+  const disp=[...c.rows].reverse(),pages=Math.max(1,Math.ceil(disp.length/PER));
+  if(editing){const i=disp.findIndex(x=>x.isEd);if(i>=0)mPage=Math.floor(i/PER)+1}   // a linha em edição fica sempre visível
+  mPage=Math.min(Math.max(mPage,1),pages);
+  const pg=disp.slice((mPage-1)*PER,mPage*PER),pgr=$('mPager');
+  pgr.hidden=pages<2;
+  if(pages>1)pgr.innerHTML='<button data-p="1"'+(mPage===1?' disabled':'')+'>« Mais recentes</button><button data-p="'+(mPage-1)+'"'+(mPage===1?' disabled':'')+'>‹ Anterior</button><span>Página <b>'+mPage+'</b> de '+pages+' · apostas '+((mPage-1)*PER+1)+'–'+Math.min(mPage*PER,disp.length)+' de '+disp.length+'</span><button data-p="'+(mPage+1)+'"'+(mPage===pages?' disabled':'')+'>Próxima ›</button><button data-p="'+pages+'"'+(mPage===pages?' disabled':'')+'>Mais antigas »</button>';
+  $('rows').innerHTML=c.rows.length?pg.map(x=>rowHtml(x,c)).join(''):'<tr><td colspan="8" class="empty w">Nenhuma aposta ainda. Confira as configurações acima e toque em <b>+ Nova aposta</b>.</td></tr>';
   $('bNew').disabled=!!editing;
 }
 // atualização em tempo real sem redesenhar os campos (mantém o foco)
@@ -519,6 +529,7 @@ function settle(id,st){const b=bets[id];if(!b)return;const nb={...b,st,resManual
 function flashMsg(t){const m=$('ioMsg');m.textContent=t;clearTimeout(flashMsg.t);flashMsg.t=setTimeout(()=>m.textContent='',4000)}
 
 $('bNew').addEventListener('click',newBet);
+$('mPager').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b||editing)return;mPage=+b.dataset.p;render();$('vStrat').querySelector('.sheet').scrollIntoView({block:'start'})});
 $('rows').addEventListener('click',e=>{
   const bt=e.target.closest('button');if(!bt)return;const a=bt.dataset.a,id=bt.dataset.id;
   if(a==='G'||a==='R')settle(id,a);
@@ -889,7 +900,7 @@ function route(){
     if(pendingEdit&&pendingEdit.sid===sid&&bets[pendingEdit.id]){cEd={...bets[pendingEdit.id]};cOpen[cEd.cyc]=true}pendingEdit=null;cRender();
     if(cEd)setTimeout(()=>{const r=document.querySelector('#vCic tr.ed');if(r){r.scrollIntoView({block:'center'});r.querySelector('[data-g="odd"]')?.focus()}},50);
   }else if(st){
-    if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;delArm=null}
+    if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;delArm=null;mPage=1}
     if(st.type==='alav'&&!cfg.lev)cfg.lev=true;
     document.querySelector('#cLev').closest('.chk').hidden=st.type==='alav';
     $('vHome').hidden=true;$('vCic').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent=st.type==='alav'?'Alavancagem: stake inicial em % da banca, com recuperação':'Martingale com recuperação parcial';$('hSub').hidden=false;
