@@ -36,12 +36,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .strip .sub{opacity:.85;font-size:14px}
 .back{color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.16);white-space:nowrap}
 .back:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.sync{margin-left:auto;font-size:13px;background:rgba(255,255,255,.16);padding:6px 12px;border-radius:99px;white-space:nowrap}
+.gbtn{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
+.gbtn:hover{background:rgba(255,255,255,.28)}.gbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.gbtn.on{background:#fff;color:var(--co)}
+.sdot{width:9px;height:9px;border-radius:50%;background:#7CFFB2;flex:none}.sdot.bad{background:#ff8080}
 </style>
 <header class="strip"><div class="wrap">
   <a class="back" id="back" href="#inicio" hidden>← Estratégias</a>
   <h1 id="hTitle">Gestão de Banca</h1><span class="sub" id="hSub" hidden></span>
-  <span class="sync" id="sync">Carregando…</span>
+  <a class="gbtn" id="gBtnTop" href="#geral" title="Carregando…"><span class="sdot" id="sDot"></span>Geral</a>
 </div></header>
 
 <style>
@@ -244,6 +247,31 @@ td input::placeholder{color:var(--co);font-weight:700;opacity:1}
 </section>
 </div>
 
+<div id="vGeral" hidden>
+<style>
+.gsel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:20px 0 4px}
+.gsel label{font-weight:600}
+.gsel select{min-height:46px;min-width:min(320px,100%);border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-weight:600}
+.ghero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:14px;margin:14px 0}
+.gfig{position:relative;min-height:260px}.gfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.gsum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px}
+.gsum dt{color:var(--mute)}.gsum dd{margin:0;text-align:right;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gtab{margin-top:18px}.gtab h3{font:600 18px/1.2 "Space Grotesk",sans-serif;margin:0 0 8px}
+.gtab a{color:var(--co);font-weight:600;text-decoration:none}
+@media(max-width:800px){.ghero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="wrap" style="padding-bottom:48px" aria-label="Estatísticas gerais">
+  <div class="gsel"><label for="gSel">Mostrar</label><select id="gSel"></select></div>
+  <div class="ghero">
+    <div class="box"><div class="l" id="gLab">Resultado total</div><div class="big num" id="gRes">R$ 0,00</div><div class="l" id="gResS"></div><dl class="gsum" id="gSum"></dl></div>
+    <div class="box"><div class="l">Evolução do resultado (todas as apostas resolvidas, na ordem de criação)</div><div class="gfig"><svg id="gCurve" role="img" aria-label="Gráfico do resultado acumulado"></svg></div></div>
+  </div>
+  <div class="tiles" id="gTiles"></div>
+  <div class="gtab" id="gByStrat"></div>
+  <div class="gtab" id="gByMonth"></div>
+</section>
+</div>
+
 <div id="vCic" hidden>
 <style>
 .cbars{display:flex;flex-direction:column;gap:7px;margin-top:6px}
@@ -358,7 +386,7 @@ function write(id,data){ // uma escrita por vez por documento
 }
 let cfgT=null;
 function saveCfg(){saveLocal();clearTimeout(cfgT);const sid=curSid,c=cfg;cfgT=setTimeout(()=>write('cfg_'+sid,{...c}),700)}
-function setSync(t,bad){const s=$('sync');s.textContent=t;s.style.background=bad?'rgba(255,80,80,.35)':''}
+function setSync(t,bad){const b=$('gBtnTop'),d=$('sDot');b.title='Geral · '+t;d.className='sdot'+(bad?' bad':'');d.setAttribute('aria-label',t)}
 
 /* ---------- motor de cálculo ---------- */
 function list(B=bets,ed=editing){const a=Object.values(B);if(ed&&!B[ed.id])a.push(ed);return a.sort((x,y)=>x.ord-y.ord)}
@@ -762,6 +790,86 @@ $('kfImp').addEventListener('change',async e=>{
   }catch(_){cFlash('Arquivo inválido (precisa ser um backup de gestão de ciclos).')}
 });
 
+/* ---------- tela Geral: estatísticas de todas as estratégias ---------- */
+let gKey='total';
+function allBets(){ // todas as apostas resolvidas, com resultado e stake, de todas as estratégias
+  const out=[];let pend=0;
+  for(const st of strategies){const C=getCfg(st.id),B=getBets(st.id);
+    if(st.type==='cic'){for(const b of list(B,null)){if(!b.st||b.st==='P'){pend++;continue}const l=num(b.lucro),e=num(b.entry);if(isNaN(l))continue;out.push({st,b,res:l,stake:e,odd:num(b.odd)})}}
+    else{for(const x of compute(C,B,null).rows){if(x.res==null){pend++;continue}out.push({st,b:x.b,res:x.res,stake:x.stake,odd:x.odd})}}
+  }
+  out.sort((a,b)=>a.b.ord-b.b.ord);return {out,pend};
+}
+function gFilter(all){
+  if(gKey==='total')return all;
+  if(gKey.startsWith('type:')){const t=gKey.slice(5);return all.filter(x=>(x.st.type||'mart')===t)}
+  return all.filter(x=>x.st.id===gKey.slice(2));
+}
+function gStats(arr){
+  let acc=0,peak=0,dd=0,inv=0,luc=0,pre=0,g=0,r=0,v=0,stR=0,mxR=0,stG=0,mxG=0,mxS=0,oddS=0,oddN=0,best=-Infinity,worst=Infinity;const curve=[0];
+  for(const x of arr){acc+=x.res;curve.push(acc);peak=Math.max(peak,acc);dd=Math.max(dd,peak-acc);if(!isNaN(x.stake)){inv+=x.stake;mxS=Math.max(mxS,x.stake)}
+    if(x.res>0){luc+=x.res;g++;stG++;stR=0}else if(x.res<0){pre-=x.res;r++;stR++;stG=0}else v++;
+    mxR=Math.max(mxR,stR);mxG=Math.max(mxG,stG);if(x.odd>1){oddS+=x.odd;oddN++}best=Math.max(best,x.res);worst=Math.min(worst,x.res)}
+  return {n:arr.length,acc,dd,inv,luc,pre,g,r,v,mxR,mxG,mxS,odd:oddN?oddS/oddN:NaN,best,worst,curve};
+}
+const gCurveSvg=$('gCurve');let gData=[0];
+function gDraw(){
+  const W=gCurveSvg.clientWidth,H=gCurveSvg.clientHeight,d=gData;if(!W||!H)return;
+  if(d.length<2){gCurveSvg.innerHTML='<text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" font-size="14" fill="currentColor" opacity=".5">Sem apostas resolvidas nesta seleção</text>';return}
+  const padL=W<520?8:64,padR=10,padT=12,padB=26,mn=Math.min(0,...d),mx=Math.max(0,...d),rg=mx-mn||1;
+  const X=i=>padL+i*(W-padL-padR)/(d.length-1),Y=v=>padT+(mx-v)*(H-padT-padB)/rg;
+  const pts=d.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' '),up=d[d.length-1]>=0,col=up?'var(--g)':'var(--r)';
+  let ticks='';if(W>=520){for(let k=0;k<=4;k++){const v=mn+rg*k/4,y=Y(v);ticks+='<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" opacity=".08"/><text x="'+(padL-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">'+esc(fm(v).replace(',00',''))+'</text>'}}
+  const y0=Y(0);
+  gCurveSvg.innerHTML=ticks+'<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+y0+'" y2="'+y0+'" stroke="currentColor" opacity=".35" stroke-dasharray="4 4"/>'+
+    '<polygon points="'+X(0)+','+y0+' '+pts+' '+X(d.length-1)+','+y0+'" fill="'+col+'" opacity=".10"/>'+
+    '<polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="2.5" stroke-linejoin="round"/>'+
+    '<circle cx="'+X(d.length-1)+'" cy="'+Y(d[d.length-1])+'" r="4" fill="'+col+'"/>'+
+    '<text x="'+padL+'" y="'+(H-6)+'" font-size="12" fill="currentColor" opacity=".6">aposta 1</text><text x="'+(W-padR)+'" y="'+(H-6)+'" font-size="12" text-anchor="end" fill="currentColor" opacity=".6">aposta '+(d.length-1)+'</text>';
+}
+const gRO=new ResizeObserver(gDraw);gRO.observe(gCurveSvg);
+function renderGeral(){
+  const {out:all,pend}=allBets(),L=[...strategies].sort((a,b)=>a.ord-b.ord);
+  const types=['mart','alav','cic'].filter(t=>L.some(st=>(st.type||'mart')===t));
+  if(gKey!=='total'&&!(gKey.startsWith('type:')&&types.includes(gKey.slice(5)))&&!(gKey.startsWith('s:')&&L.find(x=>x.id===gKey.slice(2))))gKey='total';
+  const opt=(k,lab)=>'<option value="'+esc(k)+'"'+(gKey===k?' selected':'')+'>'+esc(lab)+'</option>';
+  $('gSel').innerHTML=opt('total','TOTAL — todas as estratégias')+'<optgroup label="Estratégias">'+L.map(st=>opt('s:'+st.id,st.name+' · '+tName(st))).join('')+'</optgroup>'+(types.length>1?'<optgroup label="Por tipo de gestão">'+types.map(t=>opt('type:'+t,'Todas de '+TYPE_NAME[t])).join('')+'</optgroup>':'');
+  const arr=gFilter(all),k=gStats(arr),sg=v=>v>0?'pos':v<0?'neg':'',set=k.g+k.r;
+  const selName=gKey==='total'?'todas as estratégias':gKey.startsWith('type:')?TYPE_NAME[gKey.slice(5)]+' (todas)':(L.find(x=>x.id===gKey.slice(2))||{}).name;
+  const pendSel=gKey==='total'?pend:L.filter(st=>gKey==='s:'+st.id||gKey==='type:'+(st.type||'mart')).reduce((s2,st)=>s2+Object.values(getBets(st.id)).filter(b=>!b.st||b.st==='P').length,0);
+  $('gLab').textContent='Resultado · '+selName;
+  $('gRes').textContent=(k.acc>0?'+':'')+fm(k.acc);$('gRes').className='big num '+sg(k.acc);
+  const pl=(n,a,b)=>n+' '+(n===1?a:b);
+  $('gResS').textContent='ROI '+pc(k.inv?k.acc/k.inv:NaN)+' · '+pl(k.n,'aposta resolvida','apostas resolvidas')+(pendSel?' · '+pl(pendSel,'pendente','pendentes'):'');
+  $('gSum').innerHTML='<dt>Quantidade de apostas</dt><dd>'+k.n+'</dd><dt>Apostas ganhas</dt><dd class="pos">'+k.g+'</dd><dt>Apostas perdidas</dt><dd class="neg">'+k.r+'</dd>'+(k.v?'<dt>Devolvidas</dt><dd>'+k.v+'</dd>':'')+'<dt>Lucro somado</dt><dd class="pos">'+fm(k.luc)+'</dd><dt>Prejuízo somado</dt><dd class="neg">'+fm(k.pre)+'</dd>';
+  gData=k.curve;gDraw();
+  $('gTiles').innerHTML=[
+    tile('Apostas resolvidas',String(k.n),(k.v?k.v+' devolvidas · ':'')+pl(pendSel,'pendente','pendentes')),
+    tile('Winrate',pc(set?k.g/set:NaN),k.g+' greens · '+k.r+' reds'),
+    tile('Valor investido',fm(k.inv),'soma das stakes'),
+    tile('Lucro somado',fm(k.luc),'soma dos greens','pos'),
+    tile('Prejuízo somado',fm(k.pre),'soma dos reds','neg'),
+    tile('Resultado',fm(k.acc),'lucro − prejuízo',sg(k.acc)),
+    tile('ROI',pc(k.inv?k.acc/k.inv:NaN),'resultado ÷ investido',sg(k.acc)),
+    tile('Drawdown máximo',fm(k.dd),'maior queda do resultado',k.dd>0?'neg':''),
+    tile('Odd média',k.n?nf(k.odd):'—','winrate de equilíbrio ~'+(k.odd>1?pc(1/k.odd):'—')),
+    tile('Maior stake',fm(k.mxS),'stake média '+fm(k.n?k.inv/k.n:NaN)),
+    tile('Sequências',k.mxG+' G · '+k.mxR+' R','maiores sequências de greens e reds'),
+    tile('Melhor / pior aposta',k.n?fm(k.best):'—',k.n?'pior '+fm(k.worst):'')
+  ].join('');
+  // por estratégia
+  const rowsS=L.filter(st=>gKey==='total'||gKey==='s:'+st.id||gKey==='type:'+(st.type||'mart')).map(st=>{const a=all.filter(x=>x.st.id===st.id),q=gStats(a),ss=q.g+q.r;
+    return '<tr><td data-l="Estratégia"><a href="#s-'+esc(st.id)+'">'+esc(st.name)+'</a></td><td data-l="Tipo">'+esc(tName(st))+'</td><td class="n" data-l="Apostas">'+q.n+'</td><td class="n" data-l="Winrate">'+pc(ss?q.g/ss:NaN)+'</td><td class="n" data-l="Investido">'+fm(q.inv)+'</td><td class="n '+sg(q.acc)+'" data-l="Resultado">'+(q.acc>0?'+':'')+fm(q.acc)+'</td><td class="n" data-l="ROI">'+pc(q.inv?q.acc/q.inv:NaN)+'</td><td class="n" data-l="Drawdown">'+fm(q.dd)+'</td></tr>'}).join('');
+  $('gByStrat').innerHTML=rowsS?'<h3>Por estratégia</h3><div class="scroll"><table><thead><tr><th>Estratégia</th><th>Tipo</th><th class="n">Apostas</th><th class="n">Winrate</th><th class="n">Investido</th><th class="n">Resultado</th><th class="n">ROI</th><th class="n">Drawdown</th></tr></thead><tbody>'+rowsS+'</tbody></table></div>':'';
+  // por mês
+  const byM=new Map();for(const x of arr){const m=(x.b.date||'').slice(0,7)||'sem data';if(!byM.has(m))byM.set(m,[]);byM.get(m).push(x)}
+  const ms=[...byM.keys()].sort().reverse();
+  const mName=m=>{if(!/^\d{4}-\d{2}$/.test(m))return m;const [y,mm]=m.split('-');return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm-1]+'/'+y};
+  $('gByMonth').innerHTML=ms.length?'<h3>Por mês</h3><div class="scroll"><table><thead><tr><th>Mês</th><th class="n">Apostas</th><th class="n">Greens</th><th class="n">Reds</th><th class="n">Winrate</th><th class="n">Investido</th><th class="n">Resultado</th><th class="n">ROI</th></tr></thead><tbody>'+
+    ms.map(m=>{const q=gStats(byM.get(m)),ss=q.g+q.r;return '<tr><td data-l="Mês">'+esc(mName(m))+'</td><td class="n" data-l="Apostas">'+q.n+'</td><td class="n" data-l="Greens">'+q.g+'</td><td class="n" data-l="Reds">'+q.r+'</td><td class="n" data-l="Winrate">'+pc(ss?q.g/ss:NaN)+'</td><td class="n" data-l="Investido">'+fm(q.inv)+'</td><td class="n '+sg(q.acc)+'" data-l="Resultado">'+(q.acc>0?'+':'')+fm(q.acc)+'</td><td class="n" data-l="ROI">'+pc(q.inv?q.acc/q.inv:NaN)+'</td></tr>'}).join('')+'</tbody></table></div>':'';
+}
+$('gSel').addEventListener('change',e=>{gKey=e.target.value;renderGeral()});
+
 /* ---------- estratégias e navegação ---------- */
 const curName=()=>(strategies.find(x=>x.id===curSid)||{}).name||'estrategia';
 const slug=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'estrategia';
@@ -893,6 +1001,13 @@ function renderHome(){renderPend();
 function route(){
   const h=location.hash.replace('#','');const sid=h.startsWith('s-')?h.slice(2):null;
   const st=sid&&strategies.find(x=>x.id===sid);
+  $('gBtnTop').classList.toggle('on',h==='geral');$('vGeral').hidden=true;
+  if(h==='geral'){
+    if(editing&&curSid)editing=null;curSid=null;cEd=null;
+    $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=true;$('vGeral').hidden=false;$('back').hidden=false;
+    $('hTitle').textContent='Geral';$('hSub').textContent='Estatísticas de todas as estratégias';$('hSub').hidden=false;document.title='Geral · Gestão de Banca';
+    renderGeral();return;
+  }
   if(st&&st.type==='cic'){
     if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;cEd=null;cDel=null;resetArm=false}
     $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Gestão de 5 ciclos';$('hSub').hidden=false;
