@@ -36,7 +36,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .strip .sub{opacity:.85;font-size:14px}
 .back{color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.16);white-space:nowrap}
 .back:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.gbtn{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
+.hright{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.actb{min-height:40px;border-radius:99px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-weight:600;font-size:14px;padding:0 14px}
+.actb:hover{background:rgba(255,255,255,.14)}.actb:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.gbtn{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
 .gbtn:hover{background:rgba(255,255,255,.28)}.gbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .gbtn.on{background:#fff;color:var(--co)}
 .sdot{width:9px;height:9px;border-radius:50%;background:#7CFFB2;flex:none}.sdot.bad{background:#ff8080}
@@ -44,7 +47,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <header class="strip"><div class="wrap">
   <a class="back" id="back" href="#inicio" hidden>← Estratégias</a>
   <h1 id="hTitle">Gestão de Banca</h1><span class="sub" id="hSub" hidden></span>
-  <a class="gbtn" id="gBtnTop" href="#geral" title="Carregando…"><span class="sdot" id="sDot"></span>Geral</a>
+  <span class="hright"><button class="actb" id="actBtn" type="button" hidden></button>
+  <a class="gbtn" id="gBtnTop" href="#geral" title="Carregando…"><span class="sdot" id="sDot"></span>Geral</a></span>
 </div></header>
 
 <style>
@@ -78,6 +82,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .sc .ac a:focus-visible{outline:3px solid var(--co);outline-offset:2px}
 .sc .ac button{font-size:14px}
 .sc input{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);width:100%}
+.sech{font:600 18px/1.2 "Space Grotesk",sans-serif;margin:22px 0 10px}
+.sechint{font-size:14px;color:var(--mute);margin:-4px 0 10px}
+.sc.off{background:var(--pale);filter:grayscale(1);opacity:.62;transition:opacity .15s}
+.sc.off:hover,.sc.off:focus-within{opacity:.95}
 .none{padding:36px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px}
 </style>
 <section class="home wrap" id="vHome" aria-label="Estratégias">
@@ -104,7 +112,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <div class="scroll"><table><thead><tr><th>Estratégia</th><th>Data</th><th>Jogo</th><th class="n">Odd</th><th class="n">Stake</th><th>Green/Red</th><th class="n">Resultado</th><th class="n">Acumulado</th><th></th></tr></thead><tbody id="pendRows"></tbody></table></div>
     <div class="cfoot qfoot"><button class="pri" id="qAdd" type="button">+ Adicionar jogo</button><span class="er" id="qMsg"></span></div>
   </div>
+  <div id="cardWrap">
+  <h3 class="sech" id="acHead" hidden>Ativas</h3>
   <div class="cards" id="cards"></div>
+  <div id="inSec" hidden><h3 class="sech">Inativas</h3><p class="sechint">Não aparecem na escolha do "+ Adicionar jogo". Abra a estratégia e toque em <b>Ativar estratégia</b> para trazê-la de volta.</p><div class="cards" id="cardsIn"></div></div>
+  </div>
   <style>
   .gbox{margin-top:22px;border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--pale);max-width:760px}
   .gbox h3{margin:0 0 6px;font:600 18px/1.2 "Space Grotesk",sans-serif}
@@ -833,7 +845,7 @@ function renderGeral(){
   const types=['mart','alav','cic'].filter(t=>L.some(st=>(st.type||'mart')===t));
   if(gKey!=='total'&&!(gKey.startsWith('type:')&&types.includes(gKey.slice(5)))&&!(gKey.startsWith('s:')&&L.find(x=>x.id===gKey.slice(2))))gKey='total';
   const opt=(k,lab)=>'<option value="'+esc(k)+'"'+(gKey===k?' selected':'')+'>'+esc(lab)+'</option>';
-  $('gSel').innerHTML=opt('total','TOTAL — todas as estratégias')+'<optgroup label="Estratégias">'+L.map(st=>opt('s:'+st.id,st.name+' · '+tName(st))).join('')+'</optgroup>'+(types.length>1?'<optgroup label="Por tipo de gestão">'+types.map(t=>opt('type:'+t,'Todas de '+TYPE_NAME[t])).join('')+'</optgroup>':'');
+  $('gSel').innerHTML=opt('total','TOTAL — todas as estratégias')+'<optgroup label="Estratégias">'+L.map(st=>opt('s:'+st.id,st.name+' · '+tName(st)+(st.inactive?' (inativa)':''))).join('')+'</optgroup>'+(types.length>1?'<optgroup label="Por tipo de gestão">'+types.map(t=>opt('type:'+t,'Todas de '+TYPE_NAME[t])).join('')+'</optgroup>':'');
   const arr=gFilter(all),k=gStats(arr),sg=v=>v>0?'pos':v<0?'neg':'',set=k.g+k.r;
   const selName=gKey==='total'?'todas as estratégias':gKey.startsWith('type:')?TYPE_NAME[gKey.slice(5)]+' (todas)':(L.find(x=>x.id===gKey.slice(2))||{}).name;
   const pendSel=gKey==='total'?pend:L.filter(st=>gKey==='s:'+st.id||gKey==='type:'+(st.type||'mart')).reduce((s2,st)=>s2+Object.values(getBets(st.id)).filter(b=>!b.st||b.st==='P').length,0);
@@ -905,7 +917,7 @@ function qCtx(){ // calcula a stake/entrada sugerida para a estratégia escolhid
   return {st,d,cic:false,sugg:x?x.sugg:NaN,res:x?x.res:null,tag:x&&x.Rb>0?'automática · green recupera '+fm(x.parc):'automática · stake inicial'};
 }
 function qRowHtml(){
-  const q=qCtx(),v=k=>esc(qd[k]??''),L=[...strategies].sort((a,b)=>a.ord-b.ord);
+  const q=qCtx(),v=k=>esc(qd[k]??''),L=[...strategies].filter(x=>!x.inactive).sort((a,b)=>a.ord-b.ord);
   const opts=L.map(st=>{let lab=st.name;if(st.type==='cic'){const k=cicCompute(getCfg(st.id),getBets(st.id),null),a=k.cycles.find(c=>c.state==='active');lab+=a?' · ciclo '+a.k:' · sem ciclo ativo'}else lab+=' · '+tName(st);
     return '<option value="'+esc(st.id)+'"'+(st.id===qd.sid?' selected':'')+'>'+esc(lab)+'</option>'}).join('');
   const sts=Object.keys(ST).map(k=>'<option value="'+k+'"'+(qd.st===k?' selected':'')+'>'+ST[k]+'</option>').join('');
@@ -936,9 +948,10 @@ function qSave(){
   qd=null;renderHome();
 }
 function qNew(){
-  if(!strategies.length)return;
+  const act=[...strategies].filter(x=>!x.inactive).sort((a,b)=>a.ord-b.ord);
+  if(!act.length){$('qMsg').textContent='Nenhuma estratégia ativa. Ative uma estratégia para lançar jogos por aqui.';return}
   let sid=null;try{sid=localStorage.getItem(LSQ)}catch(e){}
-  if(!strategies.find(x=>x.id===sid))sid=[...strategies].sort((a,b)=>a.ord-b.ord)[0].id;
+  if(!act.find(x=>x.id===sid))sid=act[0].id;
   const last=list(getBets(sid),null).slice(-1)[0]||{};
   qd={id:'b_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ord:Date.now(),sid,date:today(),jogo:'',merc:last.merc||'',odd:'',stake:'',stakeManual:false,st:'P'};
   $('qMsg').textContent='';renderPend(true);const j=document.querySelector('#qRow [data-qq="jogo"]');if(j){j.focus();j.scrollIntoView({block:'center'})}
@@ -983,26 +996,32 @@ $('pendRows').addEventListener('click',e=>{
 function renderHome(){renderPend();
   const L=[...strategies].sort((a,b)=>a.ord-b.ord);
   let tRes=0,tBal=0,tN=0;
-  $('cards').innerHTML=L.length?L.map(st=>{
+  const card=st=>{
     const C=getCfg(st.id);
     if(st.type==='cic'){const k=cicCompute(C,getBets(st.id),null),id=esc(st.id),cls=k.allLuc>0?'pos':k.allLuc<0?'neg':'';tRes+=k.allLuc;tN+=k.n;const set=k.g+k.r;
       const head=renaming===st.id?'<input data-ren="'+id+'" value="'+esc(st.name)+'" maxlength="60" aria-label="Novo nome">':'<a class="nm" href="#s-'+id+'">'+esc(st.name)+'</a>';
-      return '<article class="sc"><span class="bline"><span class="badge cic">Gestão de ciclos</span>'+(k.pend?'<span class="pdot" title="Aposta pendente" role="img" aria-label="Tem aposta pendente"></span>':'')+spark(cicCurve(getBets(st.id)),'Evolução do lucro')+'</span>'+head+'<div class="rs '+cls+'">'+(k.allLuc>0?'+':'')+fm(k.allLuc)+'</div>'+
+      return '<article class="sc'+(st.inactive?' off':'')+'"><span class="bline"><span class="badge cic">Gestão de ciclos</span>'+(k.pend?'<span class="pdot" title="Aposta pendente" role="img" aria-label="Tem aposta pendente"></span>':'')+spark(cicCurve(getBets(st.id)),'Evolução do lucro')+'</span>'+head+'<div class="rs '+cls+'">'+(k.allLuc>0?'+':'')+fm(k.allLuc)+'</div>'+
       '<dl><dt>Ciclo atual</dt><dd>'+esc(k.curLabel)+'</dd><dt>Saldo do ciclo</dt><dd>'+fm(k.act?k.act.bal:NaN)+'</dd><dt>Objetivo do ciclo</dt><dd>'+fm(k.act?k.act.target:NaN)+'</dd><dt>Apostas</dt><dd>'+k.n+'</dd><dt>Winrate</dt><dd>'+pc(set?k.g/set:NaN)+'</dd><dt>Stake inicial</dt><dd>'+fm(C.stake)+'</dd></dl>'+cardAct(st)+'</article>'}
     const c=compute(C,getBets(st.id),null);tRes+=c.acc;tBal+=c.bal;tN+=c.g+c.r+c.v;
     const set=c.g+c.r,id=esc(st.id),cls=c.acc>0?'pos':c.acc<0?'neg':'';
     const head=renaming===st.id?'<input data-ren="'+id+'" value="'+esc(st.name)+'" maxlength="60" aria-label="Novo nome">':'<a class="nm" href="#s-'+id+'">'+esc(st.name)+'</a>';
-    return '<article class="sc"><span class="bline"><span class="badge'+(st.type==='alav'?' alav':'')+'">'+tName(st)+'</span>'+(c.pend?'<span class="pdot" title="Aposta pendente" role="img" aria-label="Tem aposta pendente"></span>':'')+spark(c.curve,'Evolução da banca')+'</span>'+head+'<div class="rs '+cls+'">'+(c.acc>0?'+':'')+fm(c.acc)+'</div>'+
+    return '<article class="sc'+(st.inactive?' off':'')+'"><span class="bline"><span class="badge'+(st.type==='alav'?' alav':'')+'">'+tName(st)+'</span>'+(c.pend?'<span class="pdot" title="Aposta pendente" role="img" aria-label="Tem aposta pendente"></span>':'')+spark(c.curve,'Evolução da banca')+'</span>'+head+'<div class="rs '+cls+'">'+(c.acc>0?'+':'')+fm(c.acc)+'</div>'+
       '<dl><dt>Banca atual</dt><dd>'+fm(c.bal)+'</dd><dt>ROI</dt><dd>'+pc(c.inv?c.acc/c.inv:NaN)+'</dd><dt>Apostas</dt><dd>'+(c.g+c.r+c.v)+(c.pend?' · '+c.pend+' abertas':'')+'</dd><dt>Winrate</dt><dd>'+pc(set?c.g/set:NaN)+'</dd><dt>A recuperar</dt><dd class="'+(c.R>0?'neg':'')+'">'+fm(c.R)+'</dd><dt>Stake inicial</dt><dd>'+(c.lev?fm(c.Snow)+' ('+nf(c.lp*100)+'%)':fm(C.stake))+'</dd></dl>'+
       cardAct(st)+'</article>';
-  }).join(''):'<div class="none">Nenhuma estratégia ainda. Dê um nome acima e toque em <b>+ Criar estratégia</b>.</div>';
+  };
+  const A=L.filter(x=>!x.inactive),I=L.filter(x=>x.inactive);
+  $('cards').innerHTML=A.length?A.map(card).join(''):'<div class="none">'+(L.length?'Nenhuma estratégia ativa. As inativas estão abaixo.':'Nenhuma estratégia ainda. Dê um nome acima e toque em <b>+ Criar estratégia</b>.')+'</div>';
+  $('acHead').hidden=!I.length;$('inSec').hidden=!I.length;$('cardsIn').innerHTML=I.map(card).join('');
   const ri=document.querySelector('[data-ren]');if(ri){ri.focus();ri.select()}
 }
+function setActBtn(st){const b=$('actBtn');if(!st){b.hidden=true;return}b.hidden=false;b.textContent=st.inactive?'Ativar estratégia':'Desativar estratégia';b.dataset.sid=st.id;
+  const sub=$('hSub');sub.textContent=sub.textContent.replace(/ · Inativa$/,'')+(st.inactive?' · Inativa':'')}
+$('actBtn').addEventListener('click',()=>{const st=strategies.find(x=>x.id===$('actBtn').dataset.sid);if(!st)return;if(st.inactive)delete st.inactive;else st.inactive=true;saveList();setActBtn(st)});
 function route(){
   const h=location.hash.replace('#','');const sid=h.startsWith('s-')?h.slice(2):null;
   const st=sid&&strategies.find(x=>x.id===sid);
   $('gBtnTop').classList.toggle('on',h==='geral');$('vGeral').hidden=true;
-  if(h==='geral'){
+  if(h==='geral'){setActBtn(null);
     if(editing&&curSid)editing=null;curSid=null;cEd=null;
     $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=true;$('vGeral').hidden=false;$('back').hidden=false;
     $('hTitle').textContent='Geral';$('hSub').textContent='Estatísticas de todas as estratégias';$('hSub').hidden=false;document.title='Geral · Gestão de Banca';
@@ -1011,7 +1030,7 @@ function route(){
   if(st&&st.type==='cic'){
     if(curSid!==sid){curSid=sid;cfg=getCfg(sid);bets=getBets(sid);editing=null;cEd=null;cDel=null;resetArm=false}
     $('vHome').hidden=true;$('vStrat').hidden=true;$('vCic').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent='Gestão de 5 ciclos';$('hSub').hidden=false;
-    document.title=st.name+' · Gestão de Banca';fillK();
+    document.title=st.name+' · Gestão de Banca';setActBtn(st);fillK();
     if(pendingEdit&&pendingEdit.sid===sid&&bets[pendingEdit.id]){cEd={...bets[pendingEdit.id]};cOpen[cEd.cyc]=true}pendingEdit=null;cRender();
     if(cEd)setTimeout(()=>{const r=document.querySelector('#vCic tr.ed');if(r){r.scrollIntoView({block:'center'});r.querySelector('[data-g="odd"]')?.focus()}},50);
   }else if(st){
@@ -1019,12 +1038,12 @@ function route(){
     if(st.type==='alav'&&!cfg.lev)cfg.lev=true;
     document.querySelector('#cLev').closest('.chk').hidden=st.type==='alav';
     $('vHome').hidden=true;$('vCic').hidden=true;$('vStrat').hidden=false;$('back').hidden=false;$('hTitle').textContent=st.name;$('hSub').textContent=st.type==='alav'?'Alavancagem: stake inicial em % da banca, com recuperação':'Martingale com recuperação parcial';$('hSub').hidden=false;
-    document.title=st.name+' · Gestão de Banca';fillCfg();
+    document.title=st.name+' · Gestão de Banca';setActBtn(st);fillCfg();
     if(pendingEdit&&pendingEdit.sid===sid&&bets[pendingEdit.id])editing={...bets[pendingEdit.id]};pendingEdit=null;render();
     if(editing)setTimeout(()=>{const r=document.querySelector('#vStrat tr.ed');if(r){r.scrollIntoView({block:'center'});r.querySelector('[data-f="odd"]')?.focus()}},50);
   }else{
     if(editing&&curSid){editing=null}
-    curSid=null;cEd=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('vCic').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='';$('hSub').hidden=true;
+    setActBtn(null);curSid=null;cEd=null;$('vHome').hidden=false;$('vStrat').hidden=true;$('vCic').hidden=true;$('back').hidden=true;$('hTitle').textContent='Gestão de Banca';$('hSub').textContent='';$('hSub').hidden=true;
     document.title='Gestão de Banca';renderHome();
   }
 }
@@ -1036,7 +1055,7 @@ $('fNew').addEventListener('submit',e=>{
   strategies.push({id,name,ord:Date.now(),type});cfgs[id]=d;betsBy[id]={};
   saveList();write('cfg_'+id,{...d});$('nName').value='';location.hash='s-'+id;
 });
-$('cards').addEventListener('click',e=>{
+$('cardWrap').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const a=b.dataset.s,id=b.dataset.id;
   if(a==='ren'){renaming=id;delSArm=null;renderHome()}
   else if(a==='noren'){renaming=null;renderHome()}
@@ -1047,7 +1066,7 @@ $('cards').addEventListener('click',e=>{
     strategies=strategies.filter(x=>x.id!==id);if(!strategiesDel.includes(id))strategiesDel.push(id);delete cfgs[id];delete betsBy[id];write('cfg_'+id,null);if(id==='principal')write('config',null);saveList();delSArm=null;renderHome();
   }
 });
-$('cards').addEventListener('keydown',e=>{const i=e.target.closest('[data-ren]');if(!i)return;
+$('cardWrap').addEventListener('keydown',e=>{const i=e.target.closest('[data-ren]');if(!i)return;
   if(e.key==='Enter'){e.preventDefault();document.querySelector('[data-s="okren"]').click()}if(e.key==='Escape'){renaming=null;renderHome()}});
 
 /* ---------- sincronização pelo GitHub (Gist privado) — só fora do Claude ---------- */
